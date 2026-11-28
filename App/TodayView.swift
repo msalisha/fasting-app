@@ -1,104 +1,82 @@
 import SwiftUI
 import FastingCore
 
-/// The main screen: the ring, the live timer, the current stage, and one button.
+/// The main screen. One screen, no scrolling: the ring, one line of context, and the controls.
 struct TodayView: View {
     @Environment(FastingModel.self) private var model
-    @State private var sheet: TodaySheet?
-    @State private var confirmingEnd = false
+    @State private var showingGoal = false
+    @State private var showingStages = false
+    @State private var editingStart = false
+    @State private var toast: ToastMessage?
+    @State private var startCount = 0
+    @State private var endCount = 0
+    @State private var pickCount = 0
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: Theme.Space.l) {
-                    goalChip
+            VStack(spacing: 0) {
+                Spacer(minLength: Theme.Space.s)
 
-                    // Only this part refreshes every second.
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        VStack(spacing: Theme.Space.l) {
-                            ring(now: context.date)
-                            if let fast = model.activeFast {
-                                stageCard(fast: fast, now: context.date)
-                                timesCard(fast: fast)
-                            }
-                        }
+                // Only this part refreshes every second.
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    VStack(spacing: Theme.Space.l) {
+                        hero(now: context.date)
+                        contextLine(now: context.date)
                     }
                 }
-                .padding(.horizontal, Theme.Space.m)
-                .padding(.bottom, Theme.Space.l)
+
+                Spacer(minLength: Theme.Space.s)
+
+                controls
             }
+            .padding(.horizontal, 20)
+            .padding(.bottom, Theme.Space.m)
             .background(Theme.background)
-            .navigationTitle(model.activeFast == nil ? "Ready to fast" : "Fasting")
-            .safeAreaInset(edge: .bottom) { actions }
-            .sheet(item: $sheet) { sheet in
-                sheetContent(sheet).environment(model)
+            .navigationTitle("Stillfast")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingStages = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .accessibilityLabel("Fasting stages")
+                }
             }
-            .confirmationDialog("End this fast?", isPresented: $confirmingEnd, titleVisibility: .visible) {
-                Button("End fast") { model.end() }
-                Button("Keep fasting", role: .cancel) {}
+            .sheet(isPresented: $showingGoal) {
+                DurationPicker().environment(model)
             }
-            .sensoryFeedback(.impact, trigger: model.activeFast?.id)
+            .sheet(isPresented: $showingStages) {
+                NavigationStack { StagesView(showsDoneButton: true) }
+                    .environment(model)
+                    .presentationDetents([.medium, .large])
+            }
+            .toast($toast, edge: .top)
+            .sensoryFeedback(.impact(weight: .medium), trigger: startCount)
+            .sensoryFeedback(.success, trigger: endCount)
+            .sensoryFeedback(.selection, trigger: pickCount)
         }
     }
 
-    @ViewBuilder
-    private func sheetContent(_ sheet: TodaySheet) -> some View {
-        switch sheet {
-        case .goal:
-            DurationPicker()
-        case .stages:
-            NavigationStack {
-                StagesView(showsDoneButton: true)
-            }
-        case .startEarlier:
-            StartEarlierSheet()
-        case .edit(let fast):
-            FastEditor(fast: fast)
-        }
-    }
+    // MARK: Hero
 
-    // MARK: Goal chip
-
-    private var goalChip: some View {
-        Button {
-            sheet = .goal
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "target")
-                Text("Goal \(Format.goal(seconds: model.goalSeconds))")
-                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-            }
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Theme.card, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Fasting goal, \(Format.goal(seconds: model.goalSeconds))")
-        .accessibilityHint("Changes how long you plan to fast")
-    }
-
-    // MARK: Ring
-
-    private func ring(now: Date) -> some View {
+    private func hero(now: Date) -> some View {
         let fast = model.activeFast
         let met = fast?.metGoal(at: now) ?? false
 
         return ZStack {
-            ProgressRing(progress: fast?.progress(at: now) ?? 0)
+            ProgressRing(progress: fast?.progress(at: now) ?? 0, lineWidth: 18)
+
             VStack(spacing: 6) {
                 if let fast {
-                    Eyebrow(met ? "Goal reached" : "Elapsed")
+                    Eyebrow(met ? "Goal reached" : "Fasting")
                     bigClock(fast.duration(at: now))
-                    if met {
-                        Text("+\(Format.hoursMinutes(now.timeIntervalSince(fast.goalEnd))) past goal")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(Theme.accent)
-                    } else {
-                        Text("\(Format.hoursMinutes(fast.goalEnd.timeIntervalSince(now))) to go")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(met
+                         ? "+\(Format.hoursMinutes(now.timeIntervalSince(fast.goalEnd))) past \(Format.goal(seconds: fast.goalSeconds))"
+                         : "of \(Format.goal(seconds: fast.goalSeconds))")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(met ? Theme.accent : Color.secondary)
                 } else if let last = model.completedFasts.first, let end = last.end {
                     Eyebrow("Since last fast")
                     bigClock(now.timeIntervalSince(end))
@@ -107,165 +85,259 @@ struct TodayView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Image(systemName: "leaf")
-                        .font(.system(size: 40, weight: .light))
+                        .font(.system(size: 44, weight: .light))
                         .foregroundStyle(Theme.accent)
                     Text("Ready when you are")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(Theme.Space.xl)
+            .padding(40)
         }
-        .frame(maxWidth: 300)
-        .padding(.vertical, Theme.Space.s)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: 330)
+        .sensoryFeedback(.success, trigger: met) { old, new in !old && new }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(heroAccessibilityLabel(now: now))
     }
 
     private func bigClock(_ interval: TimeInterval) -> some View {
         Text(Format.clock(interval))
-            .font(Theme.numerals(48))
+            .font(Theme.numerals(54))
+            .contentTransition(.numericText())
             .lineLimit(1)
             .minimumScaleFactor(0.5)
     }
 
-    // MARK: Cards
+    private func heroAccessibilityLabel(now: Date) -> String {
+        if let fast = model.activeFast {
+            let elapsed = Duration.seconds(fast.duration(at: now)).formatted(.units(allowed: [.hours, .minutes], width: .wide))
+            let goal = Duration.seconds(fast.goalSeconds).formatted(.units(allowed: [.hours, .minutes], width: .wide))
+            return "Fasting for \(elapsed) of \(goal)"
+        }
+        return "Not fasting"
+    }
 
-    private func stageCard(fast: Fast, now: Date) -> some View {
-        let elapsed = fast.duration(at: now)
-        let stage = FastingStage.stage(atElapsed: elapsed)
-        let next = FastingStage.next(afterElapsed: elapsed)
+    // MARK: Context line
 
-        return Button {
-            sheet = .stages
-        } label: {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
-                Image(systemName: stage.symbol)
-                    .font(.title3)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(stage.name).font(.headline)
-                    Text(stage.summary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
+    @ViewBuilder
+    private func contextLine(now: Date) -> some View {
+        if let fast = model.activeFast {
+            let elapsed = fast.duration(at: now)
+            let stage = FastingStage.stage(atElapsed: elapsed)
+            let next = FastingStage.next(afterElapsed: elapsed)
+
+            Button {
+                showingStages = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: stage.symbol)
+                        .foregroundStyle(Theme.accent)
+                    Text(stage.name)
+                        .fontWeight(.semibold)
                     if let next {
-                        Text("Next: \(next.name) in \(Format.hoursMinutes(next.startSeconds - elapsed))")
-                            .font(.caption.monospacedDigit())
+                        Text("· \(next.name) in \(Format.hoursMinutes(next.startSeconds - elapsed))")
                             .foregroundStyle(.secondary)
-                            .padding(.top, 2)
+                            .monospacedDigit()
                     }
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                .font(.subheadline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
-            .card()
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Shows all fasting stages")
-    }
-
-    private func timesCard(fast: Fast) -> some View {
-        HStack(spacing: 0) {
-            timeTile(title: "Started", date: fast.start)
-            Divider().frame(height: 36)
-            timeTile(title: "Goal", date: fast.goalEnd)
-        }
-        .card()
-    }
-
-    private func timeTile(title: String, date: Date) -> some View {
-        VStack(spacing: 4) {
-            Eyebrow(title)
-            Text(date.formatted(date: .omitted, time: .shortened))
-                .font(.title3.weight(.semibold))
-            Text(date.formatted(.dateTime.weekday(.wide)))
-                .font(.caption)
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows all fasting stages")
+        } else {
+            Text("Start now to finish at \(now.addingTimeInterval(model.goalSeconds), style: .time)")
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: Controls
+
+    private var controls: some View {
+        GlassEffectContainer(spacing: 12) {
+            VStack(spacing: Theme.Space.m) {
+                if let fast = model.activeFast {
+                    HStack(spacing: 12) {
+                        startedPill(fast)
+                        goalPill(fast)
+                    }
+                } else {
+                    presetChips
+                }
+                primaryButton
+            }
+        }
+    }
+
+    private var primaryButton: some View {
+        Button {
+            if model.activeFast == nil {
+                model.start()
+                startCount += 1
+            } else {
+                endFast()
+            }
+        } label: {
+            Text(model.activeFast == nil ? "Start fast" : "End fast")
+                .font(.headline)
+                .foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .controlSize(.large)
+        .tint(Theme.accent)
+    }
+
+    private func endFast() {
+        guard let finished = model.end() else { return }
+        endCount += 1
+        let length = Format.hoursMinutes(finished.duration())
+        let result = finished.metGoal() ? "goal met" : "goal \(Format.goal(seconds: finished.goalSeconds))"
+        toast = ToastMessage(text: "Fast ended · \(length) · \(result)") {
+            model.reopen(finished)
+        }
+    }
+
+    /// Shows the start time; tapping opens a small picker right there, no separate screen.
+    private func startedPill(_ fast: Fast) -> some View {
+        Button {
+            editingStart = true
+        } label: {
+            pillLabel(title: "Started",
+                      value: fast.start.formatted(date: .omitted, time: .shortened),
+                      detail: dayName(fast.start))
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+        .popover(isPresented: $editingStart) {
+            StartTimePicker(start: fast.start) { model.updateStart($0) }
+                .presentationCompactAdaptation(.popover)
+        }
+        .accessibilityHint("Changes when this fast started")
+    }
+
+    private func goalPill(_ fast: Fast) -> some View {
+        Button {
+            showingGoal = true
+        } label: {
+            pillLabel(title: "Goal \(Format.goal(seconds: fast.goalSeconds))",
+                      value: fast.goalEnd.formatted(date: .omitted, time: .shortened),
+                      detail: dayName(fast.goalEnd))
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+        .accessibilityHint("Changes the fasting goal")
+    }
+
+    private func pillLabel(title: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+            Text(detail)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: Actions
+    private func dayName(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDateInTomorrow(date) { return "Tomorrow" }
+        return date.formatted(.dateTime.weekday(.wide))
+    }
 
-    private var actions: some View {
-        VStack(spacing: 10) {
-            if let fast = model.activeFast {
-                Button {
-                    confirmingEnd = true
-                } label: {
-                    Text("End fast").frame(maxWidth: .infinity)
+    /// Pick the goal before starting: one tap, right on the screen.
+    private var presetChips: some View {
+        let selected = FastingPreset.matching(seconds: model.goalSeconds)
+
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(FastingPreset.all) { preset in
+                        chip(title: preset.title, subtitle: preset.subtitle, isSelected: preset == selected) {
+                            model.setGoal(seconds: preset.seconds)
+                            pickCount += 1
+                        }
+                        .id(preset.hours)
+                    }
+                    chip(title: selected == nil ? Format.goal(seconds: model.goalSeconds) : "Custom",
+                         subtitle: selected == nil ? "Custom" : "Any length",
+                         isSelected: selected == nil) {
+                        showingGoal = true
+                    }
+                    .id(0)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-
-                Button("Edit start time") { sheet = .edit(fast) }
-                    .font(.subheadline)
-            } else {
-                Button {
-                    model.start()
-                } label: {
-                    Text("Start fast").frame(maxWidth: .infinity).foregroundStyle(Theme.onAccent)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-
-                Button("I started earlier…") { sheet = .startEarlier }
-                    .font(.subheadline)
+                .padding(.vertical, 2)
+            }
+            .scrollClipDisabled()
+            .onAppear {
+                proxy.scrollTo(selected?.hours ?? 0, anchor: .center)
             }
         }
-        .tint(Theme.accent)
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.top, Theme.Space.s)
-        .padding(.bottom, Theme.Space.s)
-        .background(Theme.background)
     }
-}
 
-/// The sheets the Today screen can show. One `sheet` modifier handles them all.
-enum TodaySheet: Identifiable {
-    case goal
-    case stages
-    case startEarlier
-    case edit(Fast)
-
-    var id: String {
-        switch self {
-        case .goal: "goal"
-        case .stages: "stages"
-        case .startEarlier: "startEarlier"
-        case .edit(let fast): "edit-\(fast.id.uuidString)"
+    private func chip(title: String, subtitle: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 1) {
+                Text(title)
+                    .font(.headline.monospacedDigit())
+                Text(subtitle)
+                    .font(.caption2)
+                    .opacity(0.8)
+            }
+            .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .glassEffect(isSelected ? Glass.regular.tint(Theme.accent).interactive() : Glass.regular.interactive(),
+                     in: .capsule)
+        .accessibilityLabel("\(title), \(subtitle)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-/// Start a fast with a start time in the past (e.g. "my last meal was at 8pm").
-private struct StartEarlierSheet: View {
-    @Environment(FastingModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var start = Date.now.addingTimeInterval(-3600)
+/// The small popover for changing when the current fast started.
+private struct StartTimePicker: View {
+    let start: Date
+    let onChange: (Date) -> Void
+
+    @State private var value = Date.now
     @State private var latest = Date.now
+    @State private var loaded = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                DatePicker("Last meal", selection: $start, in: ...latest)
+        DatePicker("Started", selection: $value, in: ...latest, displayedComponents: [.date, .hourAndMinute])
+            .datePickerStyle(.wheel)
+            .labelsHidden()
+            .frame(width: 320)
+            .padding(.horizontal, Theme.Space.s)
+            .tint(Theme.accent)
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                latest = .now
+                value = Date.earlier(start, latest)
             }
-            .navigationTitle("Start earlier")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Start") {
-                        model.start(at: start)
-                        dismiss()
-                    }
-                }
+            .onChange(of: value) { _, newValue in
+                onChange(Date.earlier(newValue, latest))
             }
-        }
-        .presentationDetents([.medium])
     }
 }

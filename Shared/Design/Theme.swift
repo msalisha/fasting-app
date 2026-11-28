@@ -120,7 +120,12 @@ struct ProgressRing: View {
                 .stroke(Theme.track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(1, max(0.0001, progress)))
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(
+                    AngularGradient(colors: [color.opacity(0.55), color],
+                                    center: .center,
+                                    startAngle: .degrees(0),
+                                    endAngle: .degrees(360 * max(0.05, min(1, progress)))),
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.easeInOut(duration: 0.6), value: progress)
         }

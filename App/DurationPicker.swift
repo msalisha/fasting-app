@@ -1,95 +1,97 @@
 import SwiftUI
 import FastingCore
 
-/// Choose how long to fast: a preset, or any length from 30 minutes to 7 days.
+/// Choose how long to fast. A preset applies with one tap; Custom allows any length
+/// from 30 minutes to 7 days.
 struct DurationPicker: View {
     @Environment(FastingModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    @State private var seconds: TimeInterval = FastingData.defaultGoalSeconds
+    @State private var custom: TimeInterval = FastingData.defaultGoalSeconds
     @State private var showingCustom = false
     @State private var loaded = false
 
-    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
+    private let columns = [GridItem(.adaptive(minimum: 92), spacing: 10)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(FastingPreset.all) { preset in
-                            presetButton(preset)
+                    GlassEffectContainer(spacing: 10) {
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(FastingPreset.all) { preset in
+                                presetButton(preset)
+                            }
                         }
                     }
 
-                    customCard
+                    customSection
 
-                    Text(model.activeFast == nil
-                         ? "Your next fast will use this goal."
-                         : "This changes the goal for your current fast and for future fasts.")
+                    Text(finishLine(for: showingCustom ? custom : model.goalSeconds))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 .padding(Theme.Space.m)
             }
-            .background(Theme.background)
             .navigationTitle("Fasting goal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        model.setGoal(seconds: seconds)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
                         dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
                     }
+                    .accessibilityLabel("Close")
                 }
             }
         }
         .tint(Theme.accent)
+        .presentationDetents([.medium, .large])
+        .sensoryFeedback(.selection, trigger: model.goalSeconds)
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            seconds = CustomDuration.clamp(model.goalSeconds)
-            showingCustom = FastingPreset.matching(seconds: seconds) == nil
+            custom = CustomDuration.clamp(model.goalSeconds)
+            showingCustom = FastingPreset.matching(seconds: model.goalSeconds) == nil
         }
     }
 
     private func presetButton(_ preset: FastingPreset) -> some View {
-        let selected = !showingCustom && FastingPreset.matching(seconds: seconds) == preset
+        let selected = !showingCustom && FastingPreset.matching(seconds: model.goalSeconds) == preset
 
         return Button {
-            seconds = preset.seconds
-            showingCustom = false
+            model.setGoal(seconds: preset.seconds)
+            dismiss()
         } label: {
-            VStack(spacing: 4) {
-                Text(preset.title).font(Theme.numerals(24))
-                Text(preset.subtitle).font(.caption).foregroundStyle(selected ? Theme.onAccent.opacity(0.8) : Color.secondary)
+            VStack(spacing: 2) {
+                Text(preset.title).font(Theme.numerals(22))
+                Text(preset.subtitle).font(.caption).opacity(0.8)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 18)
             .foregroundStyle(selected ? Theme.onAccent : Color.primary)
-            .background(selected ? Theme.accent : Theme.card,
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .glassEffect(selected ? Glass.regular.tint(Theme.accent).interactive() : Glass.regular.interactive(),
+                     in: .rect(cornerRadius: 18))
         .accessibilityLabel("\(preset.hours) hours, \(preset.subtitle)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var customCard: some View {
+    private var customSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Button {
-                withAnimation { showingCustom.toggle() }
+                withAnimation(.snappy) { showingCustom.toggle() }
             } label: {
                 HStack {
                     Label("Custom", systemImage: "slider.horizontal.3")
                         .font(.headline)
                     Spacer()
-                    if showingCustom {
-                        Text(Format.goal(seconds: seconds))
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(Theme.accent)
-                    }
+                    Text(Format.goal(seconds: custom))
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(showingCustom ? Theme.accent : Color.secondary)
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -100,10 +102,32 @@ struct DurationPicker: View {
             .buttonStyle(.plain)
 
             if showingCustom {
-                DurationWheels(seconds: $seconds)
+                DurationWheels(seconds: $custom)
+
+                Button {
+                    model.setGoal(seconds: custom)
+                    dismiss()
+                } label: {
+                    Text("Use \(Format.goal(seconds: custom))")
+                        .font(.headline)
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .tint(Theme.accent)
             }
         }
         .card()
+    }
+
+    private func finishLine(for seconds: TimeInterval) -> String {
+        if let fast = model.activeFast {
+            let end = fast.start.addingTimeInterval(seconds)
+            return "Your current fast would reach this goal at \(end.formatted(date: .omitted, time: .shortened)). Future fasts use it too."
+        }
+        let end = Date.now.addingTimeInterval(seconds)
+        return "Start now and you'd reach it at \(end.formatted(date: .omitted, time: .shortened))."
     }
 }
 

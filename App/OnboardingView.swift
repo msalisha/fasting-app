@@ -42,7 +42,7 @@ struct OnboardingView: View {
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Theme.onAccent)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .controlSize(.large)
             .padding(.horizontal, Theme.Space.l)
             .padding(.bottom, Theme.Space.l)

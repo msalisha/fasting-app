@@ -6,6 +6,7 @@ struct HistoryView: View {
     @Environment(FastingModel.self) private var model
     @State private var chart: ChartKind = .timeline
     @State private var editing: Fast?
+    @State private var toast: ToastMessage?
 
     enum ChartKind: String, CaseIterable, Identifiable {
         case timeline = "Timeline"
@@ -42,10 +43,31 @@ struct HistoryView: View {
                     ForEach(model.data.fasts) { fast in
                         Button { editing = fast } label: { FastRow(fast: fast) }
                             .foregroundStyle(.primary)
-                    }
-                    .onDelete { offsets in
-                        let fasts = model.data.fasts
-                        offsets.forEach { model.delete(fasts[$0]) }
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    delete(fast)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                                Button {
+                                    editing = fast
+                                } label: {
+                                    Label("Edit", systemImage: "pencil")
+                                }
+                                .tint(Theme.accent)
+                            }
+                            .contextMenu {
+                                Button {
+                                    editing = fast
+                                } label: {
+                                    Label("Edit", systemImage: "pencil")
+                                }
+                                Button(role: .destructive) {
+                                    delete(fast)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                     }
                 }
             }
@@ -61,8 +83,18 @@ struct HistoryView: View {
                 }
             }
             .sheet(item: $editing) { FastEditor(fast: $0).environment(model) }
+            .toast($toast)
+            .sensoryFeedback(.success, trigger: toast?.id) { _, new in new != nil }
         }
         .tint(Theme.accent)
+    }
+
+    /// Deletes straight away and offers Undo, instead of asking "Are you sure?".
+    private func delete(_ fast: Fast) {
+        model.delete(fast)
+        toast = ToastMessage(text: "Fast deleted") {
+            model.save(fast)
+        }
     }
 }
 

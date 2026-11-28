@@ -47,9 +47,27 @@ final class FastingModel {
         reload()
     }
 
-    func end(at date: Date = .now) {
-        FastStore.endFast(at: date)
+    /// Ends the running fast and returns it, so the caller can offer Undo.
+    @discardableResult
+    func end(at date: Date = .now) -> Fast? {
+        let finished = FastStore.endFast(at: date)
         reload()
+        return finished
+    }
+
+    /// Undo for "End fast": the fast carries on as if it had never ended.
+    func reopen(_ fast: Fast) {
+        var reopened = fast
+        reopened.end = nil
+        save(reopened)
+    }
+
+    /// Moves the start of the running fast (never into the future).
+    func updateStart(_ date: Date) {
+        data = FastStore.mutate { data in
+            guard let i = data.fasts.firstIndex(where: \.isActive) else { return }
+            data.fasts[i].start = Date.earlier(date, .now)
+        }
     }
 
     /// Changes the default goal, and the running fast's goal too.

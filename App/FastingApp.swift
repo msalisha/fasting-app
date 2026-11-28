@@ -40,6 +40,7 @@ struct ContentView: View {
                 SettingsView()
             }
         }
+        .tabBarMinimizeBehavior(.onScrollDown)
         // Rebuild every screen when the colour scheme changes, so they all pick up the new accent.
         .id(accentTheme)
         .tint(Theme.accent)
