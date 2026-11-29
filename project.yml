@@ -44,6 +44,7 @@ targets:
         AppGroupID: group.$(BASE_BUNDLE_ID)
         CloudContainerID: iCloud.$(BASE_BUNDLE_ID)
         NSSupportsLiveActivities: true
+        ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [remote-notification]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

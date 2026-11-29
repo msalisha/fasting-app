@@ -17,7 +17,7 @@ Fasts are stored on the phone and synced through the user's own private iCloud. 
 ## Requirements
 
 - A Mac with **Xcode 16 or later**
-- An iPhone on **iOS 18 or later**
+- An iPhone on **iOS 26 or later**
 - A paid Apple Developer Program membership (iCloud sync needs it)
 
 ## Install on your iPhone
@@ -27,6 +27,10 @@ Fasts are stored on the phone and synced through the user's own private iCloud. 
 3. In Xcode, select the **Stillfast** project → for **both** the `Stillfast` and `StillfastWidget` targets, open *Signing & Capabilities* and choose your paid Team. (Or put your Team ID in `DEVELOPMENT_TEAM` in `project.yml` before running `xcodegen`.)
 4. Connect your iPhone, select it as the run destination, and press ▶︎.
    - First time only: on the phone enable *Settings → Privacy & Security → Developer Mode*, and trust your developer certificate under *Settings → General → VPN & Device Management*.
+
+## Install with TestFlight
+
+See [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md) to upload a build and install it over the air.
 
 ## Add it to your Lock Screen
 

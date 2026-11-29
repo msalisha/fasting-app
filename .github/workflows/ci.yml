@@ -41,9 +41,16 @@ jobs:
             -project Stillfast.xcodeproj \
             -scheme Stillfast \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             | tee build.log | grep -E "error|warning: unre|BUILD (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "BUILD SUCCEEDED" build.log
+      - name: Check the privacy manifests are in the app
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/Stillfast.app
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -f "$app/PlugIns/StillfastWidget.appex/PrivacyInfo.xcprivacy"
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4
