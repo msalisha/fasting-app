@@ -51,6 +51,12 @@ jobs:
           test -f "$app/PrivacyInfo.xcprivacy"
           test -f "$app/PlugIns/StillfastWidget.appex/PrivacyInfo.xcprivacy"
           plutil -lint "$app/PrivacyInfo.xcprivacy"
+      - name: Check the app is iPhone-only
+        # App Store uploads fail if the app also targets iPad without every orientation.
+        run: |
+          family=$(plutil -extract UIDeviceFamily json -o - build/Build/Products/Debug-iphonesimulator/Stillfast.app/Info.plist)
+          echo "UIDeviceFamily: $family"
+          test "$family" = "[1]"
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4
