@@ -2,8 +2,12 @@
 *.xcodeproj
 App/Info.plist
 Widget/Info.plist
+Watch/Info.plist
+WatchWidget/Info.plist
 App/*.entitlements
 Widget/*.entitlements
+Watch/*.entitlements
+WatchWidget/*.entitlements
 
 xcuserdata/
 DerivedData/

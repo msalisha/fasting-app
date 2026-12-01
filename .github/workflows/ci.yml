@@ -57,6 +57,12 @@ jobs:
           family=$(plutil -extract UIDeviceFamily json -o - build/Build/Products/Debug-iphonesimulator/Stillfast.app/Info.plist)
           echo "UIDeviceFamily: $family"
           test "$family" = "[1]"
+      - name: Check the Apple Watch app is embedded
+        run: |
+          watch=build/Build/Products/Debug-iphonesimulator/Stillfast.app/Watch/StillfastWatch.app
+          ls build/Build/Products/Debug-iphonesimulator/Stillfast.app
+          test -d "$watch"
+          test -d "$watch/PlugIns/StillfastWatchWidget.appex"
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4

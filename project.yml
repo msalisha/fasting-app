@@ -8,6 +8,7 @@ name: Stillfast
 options:
   deploymentTarget:
     iOS: "26.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
 
 settings:
@@ -32,6 +33,7 @@ targets:
     sources:
       - App
       - Shared
+      - Sync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BASE_BUNDLE_ID)
@@ -72,6 +74,7 @@ targets:
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
     dependencies:
       - target: StillfastWidget
+      - target: StillfastWatch
       - package: FastingCore
 
   StillfastWidget:
@@ -98,3 +101,57 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.$(BASE_BUNDLE_ID)
+
+  # Apple Watch app (single-target watchOS app), embedded in the iPhone app.
+  StillfastWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - WatchShared
+      - Sync
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BASE_BUNDLE_ID).watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Stillfast
+        AppGroupID: group.$(BASE_BUNDLE_ID)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: $(BASE_BUNDLE_ID)
+    entitlements:
+      path: Watch/StillfastWatch.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(BASE_BUNDLE_ID)
+    dependencies:
+      - target: StillfastWatchWidget
+      - package: FastingCore
+
+  # Watch complications.
+  StillfastWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WatchWidget
+      - WatchShared
+      - Sync
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BASE_BUNDLE_ID).watchkitapp.complications
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Stillfast
+        AppGroupID: group.$(BASE_BUNDLE_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WatchWidget/StillfastWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(BASE_BUNDLE_ID)
+    dependencies:
+      - package: FastingCore

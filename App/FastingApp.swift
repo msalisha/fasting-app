@@ -8,6 +8,10 @@ struct FastingApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = NotificationHandler.shared
         Reminders.registerCategories()
+        FastStore.onChange = { data in
+            DispatchQueue.main.async { PhoneSession.shared.push(data) }
+        }
+        PhoneSession.shared.activate()
     }
     @Environment(\.scenePhase) private var scenePhase
 
@@ -22,6 +26,7 @@ struct FastingApp: App {
                 .onOpenURL { _ in model.reload() }
                 .onAppear {
                     NotificationHandler.shared.onChange = { model.reload() }
+                    PhoneSession.shared.onChange = { model.reload() }
                     Reminders.sync(with: model.data)
                 }
         }

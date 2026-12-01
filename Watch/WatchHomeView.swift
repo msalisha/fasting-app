@@ -1,0 +1,166 @@
+import SwiftUI
+import FastingCore
+
+/// The watch's only screen: ring with the timer, current stage, and one Start / End button.
+struct WatchHomeView: View {
+    @Environment(WatchModel.self) private var model
+    @State private var choosingGoal = false
+
+    var body: some View {
+        NavigationStack {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                VStack(spacing: 6) {
+                    ring(now: context.date)
+                    actionButton
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        choosingGoal = true
+                    } label: {
+                        Text(Format.goal(seconds: model.state.isFasting ? model.state.activeGoalSeconds : model.state.defaultGoalSeconds))
+                            .font(.caption.weight(.semibold))
+                    }
+                    .accessibilityLabel("Goal")
+                }
+            }
+            .sheet(isPresented: $choosingGoal) {
+                WatchGoalPicker()
+                    .environment(model)
+            }
+        }
+        .tint(model.accent)
+    }
+
+    private func ring(now: Date) -> some View {
+        let state = model.state
+
+        return ZStack {
+            Circle()
+                .stroke(.white.opacity(0.15), lineWidth: 8)
+            Circle()
+                .trim(from: 0, to: max(0.001, state.progress(at: now)))
+                .stroke(model.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.easeInOut, value: state.progress(at: now))
+
+            VStack(spacing: 1) {
+                if state.isFasting {
+                    let elapsed = state.elapsed(at: now)
+                    Text(FastingStage.stage(atElapsed: elapsed).name)
+                        .font(.caption2)
+                        .foregroundStyle(model.accent)
+                        .lineLimit(1)
+                    Text(Format.clock(elapsed))
+                        .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text("of \(Format.goal(seconds: state.activeGoalSeconds))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Image(systemName: "leaf")
+                        .foregroundStyle(model.accent)
+                    if let end = state.lastFastEnd {
+                        Text(Format.clock(now.timeIntervalSince(end)))
+                            .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Text("since last fast")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Ready")
+                            .font(.headline)
+                    }
+                }
+            }
+            .padding(14)
+        }
+        .padding(.horizontal, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var actionButton: some View {
+        Button {
+            if model.state.isFasting {
+                model.end()
+            } else {
+                model.start()
+            }
+        } label: {
+            Text(model.state.isFasting ? "End fast" : "Start fast")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(model.accent)
+        .foregroundStyle(.black)
+    }
+}
+
+/// Presets in a list, plus a custom length set with the Digital Crown.
+struct WatchGoalPicker: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(FastingPreset.all) { preset in
+                    Button {
+                        model.setGoal(preset.seconds)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Text(preset.title).font(.headline)
+                            Spacer()
+                            Text(preset.subtitle).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                NavigationLink("Custom") {
+                    WatchCustomGoal { seconds in
+                        model.setGoal(seconds)
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("Goal")
+        }
+    }
+}
+
+/// Turn the Digital Crown to choose any length from 30 minutes to 7 days, in 5-minute steps.
+private struct WatchCustomGoal: View {
+    let onSet: (TimeInterval) -> Void
+    @Environment(WatchModel.self) private var model
+    @State private var hours: Double = 16
+    @State private var loaded = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(Format.goal(seconds: CustomDuration.clamp(hours * 3600)))
+                .font(.system(.title2, design: .rounded).weight(.semibold).monospacedDigit())
+                .focusable()
+                .digitalCrownRotation($hours, from: 0.5, through: Double(CustomDuration.maxHours),
+                                      by: Double(CustomDuration.stepMinutes) / 60,
+                                      sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+            Text("Turn the Digital Crown")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Button("Set goal") {
+                onSet(CustomDuration.clamp(hours * 3600))
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(model.accent)
+            .foregroundStyle(.black)
+        }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            hours = model.state.defaultGoalSeconds / 3600
+        }
+    }
+}

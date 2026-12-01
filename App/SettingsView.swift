@@ -115,6 +115,7 @@ struct SettingsView: View {
         return Button {
             accentTheme = theme.rawValue
             WidgetCenter.shared.reloadAllTimelines()
+            PhoneSession.shared.push(model.data)
         } label: {
             Circle()
                 .fill(theme.color)

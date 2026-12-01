@@ -55,6 +55,7 @@ final class FastingModel {
         schedule = ScheduleStore.load()
         // Covers fasts started elsewhere (another device, or while the app was closed).
         LiveActivityController.sync(with: data)
+        PhoneSession.shared.push(data)
     }
 
     func start(at date: Date = .now) {
@@ -111,6 +112,7 @@ final class FastingModel {
         schedule = newValue
         ScheduleStore.save(newValue)
         Reminders.sync(with: data)
+        PhoneSession.shared.push(data)
     }
 
     func delete(_ fast: Fast) {

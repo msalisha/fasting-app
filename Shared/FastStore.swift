@@ -8,6 +8,10 @@ import FastingCore
 /// so the app, the widgets and the Control (lock screen button) all see the same data.
 enum FastStore {
     static let widgetKind = "FastingWidget"
+
+    /// Set by the app to hear about every change (it sends the new state to the Apple Watch).
+    /// Nil in the widget extension.
+    static var onChange: ((FastingData) -> Void)?
     static let controlKind = "FastingControl"
 
     private static let goalKey = "defaultGoalSeconds"
@@ -63,6 +67,7 @@ enum FastStore {
         ControlCenter.shared.reloadControls(ofKind: controlKind)
         Reminders.sync(with: data)
         LiveActivityController.sync(with: data)
+        onChange?(data)
     }
 
     private static func fetchRecords(in context: ModelContext) -> [FastRecord] {
