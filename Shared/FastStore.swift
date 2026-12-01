@@ -57,6 +57,7 @@ enum FastStore {
     }
 
     /// Reloads widgets and the control, and reschedules the goal notification.
+    /// Safe to call from any thread: anything that needs the main thread moves there itself.
     static func refreshSurfaces(with data: FastingData) {
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadControls(ofKind: controlKind)

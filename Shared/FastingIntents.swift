@@ -9,6 +9,7 @@ struct StartFastIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Start Fast"
     static let description = IntentDescription("Starts a new fast now.")
 
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let started = FastStore.startFast()
         let dialog: IntentDialog = started ? "Fast started. Good luck!" : "You're already fasting."
@@ -20,6 +21,7 @@ struct EndFastIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "End Fast"
     static let description = IntentDescription("Ends the current fast now.")
 
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let fast = FastStore.endFast() else {
             return .result(dialog: "You're not fasting right now.")
@@ -36,6 +38,7 @@ struct SetFastingIntent: SetValueIntent, LiveActivityIntent {
     @Parameter(title: "Fasting")
     var value: Bool
 
+    @MainActor
     func perform() async throws -> some IntentResult {
         if value {
             FastStore.startFast()

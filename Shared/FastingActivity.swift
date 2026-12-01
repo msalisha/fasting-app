@@ -25,6 +25,11 @@ enum LiveActivityController {
     }
 
     static func sync(with data: FastingData) {
+        // Starting a Live Activity has to happen on the main thread; it crashes otherwise.
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { sync(with: data) }
+            return
+        }
         let activities = Activity<FastingActivityAttributes>.activities
 
         guard isEnabled, let fast = data.activeFast else {
