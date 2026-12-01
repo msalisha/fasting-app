@@ -106,6 +106,8 @@ targets:
   StillfastWatch:
     type: application
     platform: watchOS
+    # Its own scheme, so it can be run straight on the watch from Xcode.
+    scheme: {}
     sources:
       - Watch
       - WatchShared
