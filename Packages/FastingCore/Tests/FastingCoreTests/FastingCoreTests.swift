@@ -249,3 +249,95 @@ final class StageTests: XCTestCase {
         XCTAssertNil(FastingStage.next(afterElapsed: 48 * 3600))
     }
 }
+
+final class ScheduleTests: XCTestCase {
+    private var calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        c.locale = Locale(identifier: "en_US_POSIX")
+        c.firstWeekday = 2
+        return c
+    }()
+
+    /// 2026-11-30 is a Monday.
+    private func date(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
+    }
+
+    func testLaterTodayWhenBeforeStartTime() {
+        let schedule = FastingSchedule(isEnabled: true, startHour: 20)
+        XCTAssertEqual(schedule.nextStart(after: date(30, 9), calendar: calendar), date(30, 20))
+    }
+
+    func testTomorrowWhenStartTimePassed() {
+        let schedule = FastingSchedule(isEnabled: true, startHour: 20)
+        XCTAssertEqual(schedule.nextStart(after: date(30, 20), calendar: calendar), date(30, 20).addingTimeInterval(86_400))
+    }
+
+    func testSkipsDaysNotChosenAndWrapsTheWeek() {
+        // Monday only; asking after Monday's start gives next Monday (Dec 7).
+        let schedule = FastingSchedule(isEnabled: true, weekdays: [2], startHour: 20, startMinute: 30)
+        let next = schedule.nextStart(after: date(30, 21), calendar: calendar)
+        XCTAssertEqual(next, date(30, 20, 30).addingTimeInterval(7 * 86_400))
+    }
+
+    func testWeekdaysOnlySkipsTheWeekend() {
+        let schedule = FastingSchedule(isEnabled: true, weekdays: [2, 3, 4, 5, 6], startHour: 19)
+        // Friday Dec 4 after 19:00 → Monday Dec 7.
+        let friday = date(30, 21).addingTimeInterval(4 * 86_400)
+        let next = schedule.nextStart(after: friday, calendar: calendar)
+        XCTAssertEqual(next, date(30, 19).addingTimeInterval(7 * 86_400))
+    }
+
+    func testNoDaysMeansNoStart() {
+        let schedule = FastingSchedule(isEnabled: true, weekdays: [])
+        XCTAssertNil(schedule.nextStart(after: date(30, 9), calendar: calendar))
+        XCTAssertTrue(schedule.upcomingStarts(after: date(30, 9), count: 3, calendar: calendar).isEmpty)
+    }
+
+    func testUpcomingStartsAreInOrder() {
+        let schedule = FastingSchedule(isEnabled: true, weekdays: [2, 4], startHour: 8)
+        let starts = schedule.upcomingStarts(after: date(30, 9), count: 3, calendar: calendar)
+        XCTAssertEqual(starts, [
+            date(30, 8).addingTimeInterval(2 * 86_400),   // Wed Dec 2
+            date(30, 8).addingTimeInterval(7 * 86_400),   // Mon Dec 7
+            date(30, 8).addingTimeInterval(9 * 86_400),   // Wed Dec 9
+        ])
+    }
+
+    func testDaylightSavingDayStillFindsAStart() {
+        var london = Calendar(identifier: .gregorian)
+        london.timeZone = TimeZone(identifier: "Europe/London")!
+        // Clocks go forward at 01:00 on Sunday 29 March 2026, so 01:30 doesn't exist that day.
+        let schedule = FastingSchedule(isEnabled: true, weekdays: [1], startHour: 1, startMinute: 30)
+        let saturday = london.date(from: DateComponents(year: 2026, month: 3, day: 28, hour: 12))!
+        let next = schedule.nextStart(after: saturday, calendar: london)
+        XCTAssertNotNil(next)
+        XCTAssertTrue(next!.isAfter(saturday))
+        XCTAssertTrue(next!.isBefore(saturday.addingTimeInterval(2 * 86_400)))
+    }
+
+    func testInitClampsValues() {
+        let schedule = FastingSchedule(weekdays: [0, 3, 9], startHour: 30, startMinute: -5)
+        XCTAssertEqual(schedule.weekdays, [3])
+        XCTAssertEqual(schedule.startHour, 23)
+        XCTAssertEqual(schedule.startMinute, 0)
+    }
+
+    func testDaysSummary() {
+        XCTAssertEqual(FastingSchedule().daysSummary(calendar: calendar), "Every day")
+        XCTAssertEqual(FastingSchedule(weekdays: [2, 3, 4, 5, 6]).daysSummary(calendar: calendar), "Weekdays")
+        XCTAssertEqual(FastingSchedule(weekdays: [1, 7]).daysSummary(calendar: calendar), "Weekends")
+        XCTAssertEqual(FastingSchedule(weekdays: [1, 2, 6]).daysSummary(calendar: calendar), "Mon, Fri, Sun")
+    }
+
+    func testOrderedWeekdaysFollowFirstWeekday() {
+        XCTAssertEqual(FastingSchedule.orderedWeekdays(calendar: calendar), [2, 3, 4, 5, 6, 7, 1])
+    }
+
+    func testCodableRoundTrip() throws {
+        let schedule = FastingSchedule(isEnabled: true, weekdays: [2, 4], startHour: 19, startMinute: 45, goalSeconds: 18 * 3600)
+        let decoded = try JSONDecoder().decode(FastingSchedule.self, from: JSONEncoder().encode(schedule))
+        XCTAssertEqual(decoded, schedule)
+    }
+}

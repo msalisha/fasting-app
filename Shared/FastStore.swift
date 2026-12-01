@@ -60,7 +60,7 @@ enum FastStore {
     static func refreshSurfaces(with data: FastingData) {
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadControls(ofKind: controlKind)
-        GoalNotifier.sync(with: data)
+        Reminders.sync(with: data)
         LiveActivityController.sync(with: data)
     }
 
@@ -74,11 +74,11 @@ enum FastStore {
 
     /// Starts a fast unless one is already running. Returns true if a fast was started.
     @discardableResult
-    static func startFast(at date: Date = .now) -> Bool {
+    static func startFast(at date: Date = .now, goalSeconds: TimeInterval? = nil) -> Bool {
         var started = false
         mutate { data in
             guard data.activeFast == nil else { return }
-            data.fasts.append(Fast(start: date, goalSeconds: data.goalSeconds))
+            data.fasts.append(Fast(start: date, goalSeconds: goalSeconds ?? data.goalSeconds))
             started = true
         }
         return started
@@ -94,35 +94,5 @@ enum FastStore {
             finished = data.fasts[i]
         }
         return finished
-    }
-}
-
-/// Schedules a local notification for when the running fast reaches its goal.
-enum GoalNotifier {
-    private static let id = "fasting.goal-reached"
-    /// App Group defaults key for the "Goal reached" setting. On unless the user turns it off.
-    static let enabledKey = "notifyGoalReached"
-
-    private static var isEnabled: Bool {
-        AppGroup.defaults.object(forKey: enabledKey) as? Bool ?? true
-    }
-
-    static func requestPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
-    static func sync(with data: FastingData) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        guard isEnabled, let fast = data.activeFast, fast.goalEnd.isAfter(.now) else { return }
-
-        let content = UNMutableNotificationContent()
-        content.title = "Goal reached"
-        content.body = "You've fasted for \(Format.goal(seconds: fast.goalSeconds)). End your fast whenever you're ready."
-        content.sound = .default
-
-        let trigger = UNTimeIntervalNotificationTrigger(
-            timeInterval: fast.goalEnd.timeIntervalSinceNow, repeats: false)
-        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 }

@@ -1,8 +1,14 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct FastingApp: App {
     @State private var model = FastingModel()
+
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationHandler.shared
+        Reminders.registerCategories()
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -14,6 +20,10 @@ struct FastingApp: App {
                     if phase == .active { model.reload() }
                 }
                 .onOpenURL { _ in model.reload() }
+                .onAppear {
+                    NotificationHandler.shared.onChange = { model.reload() }
+                    Reminders.sync(with: model.data)
+                }
         }
     }
 }

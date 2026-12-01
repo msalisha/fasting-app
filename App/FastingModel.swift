@@ -7,6 +7,7 @@ import FastingCore
 @MainActor
 final class FastingModel {
     private(set) var data: FastingData = FastStore.load()
+    private(set) var schedule: FastingSchedule = ScheduleStore.load()
 
     var activeFast: Fast? { data.activeFast }
     var completedFasts: [Fast] { data.completedFasts }
@@ -16,6 +17,20 @@ final class FastingModel {
 
     init() {
         let center = NotificationCenter.default
+
+        // The fasting schedule changed on another device.
+        observers.append(center.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                            object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, ScheduleStore.pullFromCloud() else { return }
+                self.schedule = ScheduleStore.load()
+                Reminders.sync(with: self.data)
+            }
+        })
+        NSUbiquitousKeyValueStore.default.synchronize()
+        if ScheduleStore.pullFromCloud() {
+            schedule = ScheduleStore.load()
+        }
 
         // Another process (the widget or control) or iCloud changed the database.
         observers.append(center.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
@@ -37,12 +52,13 @@ final class FastingModel {
 
     func reload() {
         data = FastStore.load()
+        schedule = ScheduleStore.load()
         // Covers fasts started elsewhere (another device, or while the app was closed).
         LiveActivityController.sync(with: data)
     }
 
     func start(at date: Date = .now) {
-        GoalNotifier.requestPermission()
+        Reminders.requestPermission()
         FastStore.startFast(at: date)
         reload()
     }
@@ -89,6 +105,12 @@ final class FastingModel {
                 data.fasts.append(fast)
             }
         }
+    }
+
+    func saveSchedule(_ newValue: FastingSchedule) {
+        schedule = newValue
+        ScheduleStore.save(newValue)
+        Reminders.sync(with: data)
     }
 
     func delete(_ fast: Fast) {

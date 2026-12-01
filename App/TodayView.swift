@@ -150,9 +150,16 @@ struct TodayView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Shows all fasting stages")
         } else {
-            Text("Start now to finish at \(now.addingTimeInterval(model.goalSeconds), style: .time)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                Text("Start now to finish at \(now.addingTimeInterval(model.goalSeconds), style: .time)")
+                if model.schedule.isEnabled, let next = model.schedule.nextStart(after: now) {
+                    Label("Next scheduled fast \(next.formatted(.dateTime.weekday(.abbreviated).hour().minute()))",
+                          systemImage: "calendar")
+                        .font(.caption)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
         }
     }
 

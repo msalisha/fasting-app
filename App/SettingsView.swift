@@ -4,7 +4,8 @@ import FastingCore
 
 struct SettingsView: View {
     @Environment(FastingModel.self) private var model
-    @AppStorage(GoalNotifier.enabledKey, store: AppGroup.defaults) private var notifyGoalReached = true
+    @AppStorage(Reminders.goalReachedKey, store: AppGroup.defaults) private var notifyGoalReached = true
+    @AppStorage(Reminders.hourBeforeKey, store: AppGroup.defaults) private var notifyHourBefore = false
     @AppStorage(AccentTheme.storageKey, store: AppGroup.defaults) private var accentTheme = AccentTheme.sage.rawValue
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system.rawValue
     @AppStorage(LiveActivityController.enabledKey, store: AppGroup.defaults) private var liveActivity = true
@@ -24,6 +25,13 @@ struct SettingsView: View {
                         LabeledContent("Default goal", value: Format.goal(seconds: model.goalSeconds))
                     }
                     .foregroundStyle(.primary)
+
+                    NavigationLink {
+                        ScheduleView()
+                    } label: {
+                        LabeledContent("Schedule",
+                                       value: model.schedule.isEnabled ? model.schedule.daysSummary() : "Off")
+                    }
 
                     NavigationLink("Fasting stages") {
                         StagesView()
@@ -59,10 +67,11 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Goal reached", isOn: $notifyGoalReached)
+                    Toggle("1 hour to go", isOn: $notifyHourBefore)
                 } header: {
                     Text("Notifications")
                 } footer: {
-                    Text("Get a notification when your fast reaches its goal.")
+                    Text("Get a notification when your fast reaches its goal, and optionally an hour before.")
                 }
 
                 Section {
@@ -89,8 +98,12 @@ struct SettingsView: View {
                 LiveActivityController.sync(with: model.data)
             }
             .onChange(of: notifyGoalReached) { _, enabled in
-                if enabled { GoalNotifier.requestPermission() }
-                GoalNotifier.sync(with: model.data)
+                if enabled { Reminders.requestPermission() }
+                Reminders.sync(with: model.data)
+            }
+            .onChange(of: notifyHourBefore) { _, enabled in
+                if enabled { Reminders.requestPermission() }
+                Reminders.sync(with: model.data)
             }
         }
         .tint(Theme.accent)
