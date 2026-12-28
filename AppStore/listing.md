@@ -48,7 +48,7 @@ Try every feature free for 7 days. After that, unlock Stillfast once for $4.99. 
 Stillfast is for general wellness and isn't medical advice. Talk to a health professional before fasting if you are pregnant, have a medical condition, take medication, or have a history of disordered eating.
 
 ## Keywords (100 characters max, comma separated, no spaces after commas)
-intermittent,fasting,fast,timer,tracker,16:8,OMAD,keto,weight,zero,window,diet,health,watch,widget
+intermittent,fasting,fast,timer,tracker,16:8,OMAD,keto,weight,window,diet,health,watch,widget
 
 ## Support URL
 https://msalisha.github.io/stillfast-site/

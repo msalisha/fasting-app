@@ -22,7 +22,11 @@ struct WatchHomeView: View {
                         actionButton
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, 10)
             }
+            // Use the empty strip at the bottom, so the ring has room for its text.
+            .ignoresSafeArea(edges: .bottom)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -30,6 +34,8 @@ struct WatchHomeView: View {
                     } label: {
                         Text(Format.goal(seconds: model.state.isFasting ? model.state.activeGoalSeconds : model.state.defaultGoalSeconds))
                             .font(.caption.weight(.semibold))
+                            // The button is filled with the accent, so accent-coloured text would vanish.
+                            .foregroundStyle(Color.black)
                     }
                     .accessibilityLabel("Goal")
                 }
@@ -61,10 +67,12 @@ struct WatchHomeView: View {
                         .font(.caption2)
                         .foregroundStyle(model.accent)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 6)
                     Text(Format.clock(elapsed))
                         .font(.system(.title2, design: .rounded).weight(.semibold).monospacedDigit())
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(0.5)
                     Text("of \(Format.goal(seconds: state.activeGoalSeconds))")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -85,8 +93,10 @@ struct WatchHomeView: View {
                     }
                 }
             }
-            .padding(12)
+            .padding(11)
         }
+        // Keep the text as narrow as the ring, so it shrinks to fit instead of running over it.
+        .aspectRatio(1, contentMode: .fit)
         .padding(.horizontal, 6)
         // The ring glows and the wrist taps when the goal is reached.
         .scaleEffect(goalPulse ? 1.05 : 1)
@@ -117,6 +127,7 @@ struct WatchHomeView: View {
         }
         // Start is the main action, filled with the accent; End is quieter, so it isn't tapped by accident.
         .buttonStyle(.borderedProminent)
+        .controlSize(.small)
         .tint(model.state.isFasting ? Color.white.opacity(0.14) : model.accent)
         .foregroundStyle(model.state.isFasting ? model.accent : Color.black)
         .accessibilityHint(model.state.isFasting ? "Ends your current fast" : "Starts a fast with your goal")
