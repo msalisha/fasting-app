@@ -11,6 +11,14 @@ struct TodayView: View {
     @State private var startCount = 0
     @State private var endCount = 0
     @State private var pickCount = 0
+    @State private var celebration: Celebration?
+    @State private var ringPulse = false
+    @State private var stageBounce = 0
+    @State private var stageHighlight = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// App Group key: the fast whose goal was last celebrated, so it is celebrated only once.
+    private static let celebratedGoalKey = "celebratedGoalFastID"
 
     var body: some View {
         NavigationStack {
@@ -53,6 +61,7 @@ struct TodayView: View {
                     .presentationDetents([.medium, .large])
             }
             .toast($toast, edge: .top)
+            .celebration($celebration)
             .sensoryFeedback(.impact(weight: .medium), trigger: startCount)
             .sensoryFeedback(.success, trigger: endCount)
             .sensoryFeedback(.selection, trigger: pickCount)
@@ -95,7 +104,12 @@ struct TodayView: View {
             .padding(40)
         }
         .frame(maxWidth: 330)
-        .sensoryFeedback(.success, trigger: met) { old, new in !old && new }
+        // The ring completes with a short glow when the goal is reached.
+        .scaleEffect(ringPulse && !reduceMotion ? 1.04 : 1)
+        .shadow(color: Theme.accent.opacity(ringPulse ? 0.45 : 0), radius: ringPulse ? 28 : 0)
+        .onChange(of: met) { old, new in
+            if !old && new, let fast { celebrateGoal(fast) }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(heroAccessibilityLabel(now: now))
     }
@@ -132,6 +146,7 @@ struct TodayView: View {
                 HStack(spacing: 6) {
                     Image(systemName: stage.symbol)
                         .foregroundStyle(Theme.accent)
+                        .symbolEffect(.bounce, options: .nonRepeating, value: stageBounce)
                     Text(stage.name)
                         .fontWeight(.semibold)
                     if let next {
@@ -146,9 +161,15 @@ struct TodayView: View {
                 .font(.subheadline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Theme.accent.opacity(stageHighlight ? 0.18 : 0), in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows all fasting stages")
+            // A gentle highlight when a new stage begins.
+            .onChange(of: stage.id) { _, _ in stageChanged() }
+            .sensoryFeedback(.selection, trigger: stageBounce)
         } else {
             VStack(spacing: 4) {
                 Text("Start now to finish at \(now.addingTimeInterval(model.goalSeconds), style: .time)")
@@ -202,12 +223,39 @@ struct TodayView: View {
     }
 
     private func endFast() {
+        let history = model.data.fasts
         guard let finished = model.end() else { return }
         endCount += 1
+        if let milestone = Milestone.earned(byEnding: finished, before: history) {
+            celebration = Celebration(milestone)
+        }
         let length = Format.hoursMinutes(finished.duration())
         let result = finished.metGoal() ? "goal met" : "goal \(Format.goal(seconds: finished.goalSeconds))"
         toast = ToastMessage(text: "Fast ended · \(length) · \(result)") {
             model.reopen(finished)
+            celebration = nil
+        }
+    }
+
+    /// The running fast just crossed its goal: glow the ring and celebrate, once per fast.
+    private func celebrateGoal(_ fast: Fast) {
+        let defaults = AppGroup.defaults
+        guard defaults.string(forKey: Self.celebratedGoalKey) != fast.id.uuidString else { return }
+        defaults.set(fast.id.uuidString, forKey: Self.celebratedGoalKey)
+        celebration = Celebration(.goalReached(fast.goalSeconds))
+        withAnimation(.easeOut(duration: 0.35)) { ringPulse = true }
+        Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            withAnimation(.easeInOut(duration: 0.8)) { ringPulse = false }
+        }
+    }
+
+    private func stageChanged() {
+        stageBounce += 1
+        withAnimation(.easeOut(duration: 0.3)) { stageHighlight = true }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.easeInOut(duration: 0.8)) { stageHighlight = false }
         }
     }
 

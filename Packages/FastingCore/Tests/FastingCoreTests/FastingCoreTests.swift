@@ -468,3 +468,60 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(weeks[1].fasts, [c])
     }
 }
+
+final class MilestoneTests: XCTestCase {
+    private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    /// A completed fast `daysAgo` days before t0.
+    private func fast(daysAgo: Double, hours: Double, goal: Double = 16) -> Fast {
+        let start = t0.addingTimeInterval(-daysAgo * 86_400)
+        return Fast(start: start, end: start.addingTimeInterval(hours * 3600), goalHours: goal)
+    }
+
+    func testFirstFast() {
+        XCTAssertEqual(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 10), before: []), .firstFast)
+        // The finished fast still listed as running doesn't count as an earlier fast.
+        let running = Fast(id: UUID(), start: t0, goalHours: 16)
+        var finished = running
+        finished.end = t0.addingTimeInterval(16 * 3600)
+        XCTAssertEqual(Milestone.earned(byEnding: finished, before: [running]), .firstFast)
+    }
+
+    func testPersonalBest() {
+        let history = [fast(daysAgo: 1, hours: 16), fast(daysAgo: 2, hours: 18)]
+        XCTAssertEqual(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 20), before: history), .longestFast(20 * 3600))
+        // Less than a minute longer isn't a new best.
+        XCTAssertNil(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 18 + 0.5 / 60, goal: 20), before: history))
+    }
+
+    func testStreakLevelsReachedOnce() {
+        // The two most recent earlier fasts met their goal (the one before missed): this makes a 3-fast streak.
+        let two = [fast(daysAgo: 1, hours: 16), fast(daysAgo: 2, hours: 16.5), fast(daysAgo: 3, hours: 10)]
+        XCTAssertEqual(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 16.2), before: two), .streak(3))
+        // Four in a row is not a level.
+        let three = [fast(daysAgo: 1, hours: 16.2)] + two
+        XCTAssertNil(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 16.1), before: three))
+    }
+
+    func testSevenStreak() {
+        let six = (1...6).map { fast(daysAgo: Double($0), hours: 16.5) } + [fast(daysAgo: 7, hours: 10)]
+        XCTAssertEqual(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 16.4), before: six), .streak(7))
+    }
+
+    func testMissedGoalBreaksStreak() {
+        let history = [fast(daysAgo: 1, hours: 10), fast(daysAgo: 2, hours: 16), fast(daysAgo: 3, hours: 20)]
+        // Two-fast streak only (missed goal on day 1 resets it): no milestone.
+        XCTAssertNil(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 16.3), before: history))
+        // An ordinary fast that misses its goal earns nothing.
+        XCTAssertNil(Milestone.earned(byEnding: fast(daysAgo: 0, hours: 12), before: history))
+    }
+
+    func testTextIsSet() {
+        for milestone in [Milestone.goalReached(57_600), .firstFast, .longestFast(72_000), .streak(7)] {
+            XCTAssertFalse(milestone.title.isEmpty)
+            XCTAssertFalse(milestone.subtitle.isEmpty)
+            XCTAssertFalse(milestone.symbol.isEmpty)
+        }
+        XCTAssertEqual(Milestone.streak(7).title, "7-fast streak")
+    }
+}

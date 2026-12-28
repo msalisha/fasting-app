@@ -1,10 +1,12 @@
 import SwiftUI
+import WatchKit
 import FastingCore
 
 /// The watch's only screen: ring with the timer, current stage, and one Start / End button.
 struct WatchHomeView: View {
     @Environment(WatchModel.self) private var model
     @State private var choosingGoal = false
+    @State private var goalPulse = false
 
     var body: some View {
         NavigationStack {
@@ -79,6 +81,18 @@ struct WatchHomeView: View {
             .padding(12)
         }
         .padding(.horizontal, 6)
+        // The ring glows and the wrist taps when the goal is reached.
+        .scaleEffect(goalPulse ? 1.05 : 1)
+        .shadow(color: model.accent.opacity(goalPulse ? 0.6 : 0), radius: goalPulse ? 16 : 0)
+        .onChange(of: state.isFasting && state.progress(at: now) >= 1) { old, new in
+            guard !old, new else { return }
+            WKInterfaceDevice.current().play(.success)
+            withAnimation(.easeOut(duration: 0.35)) { goalPulse = true }
+            Task {
+                try? await Task.sleep(for: .seconds(0.9))
+                withAnimation(.easeInOut(duration: 0.8)) { goalPulse = false }
+            }
+        }
         .accessibilityElement(children: .combine)
     }
 
