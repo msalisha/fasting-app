@@ -49,7 +49,7 @@ struct ContentView: View {
                 TodayView()
             }
             Tab("History", systemImage: "chart.bar", value: AppTab.history) {
-                HistoryView()
+                HistoryView { tab = .today }
             }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 SettingsView()

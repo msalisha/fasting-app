@@ -19,6 +19,10 @@ struct ScheduleView: View {
             }
 
             if schedule.isEnabled {
+                Section {
+                    summary
+                }
+
                 Section("Days") {
                     dayChips
                         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
@@ -58,13 +62,8 @@ struct ScheduleView: View {
                     Text("The reminder has a Start fast button, so you can begin without opening the app.")
                 }
 
-                Section {
-                    if let next = schedule.nextStart(after: .now, calendar: calendar) {
-                        LabeledContent("Next fast") {
-                            Text(nextLine(next))
-                                .multilineTextAlignment(.trailing)
-                        }
-                    } else {
+                if schedule.weekdays.isEmpty {
+                    Section {
                         Text("Choose at least one day.")
                             .foregroundStyle(.secondary)
                     }
@@ -100,6 +99,32 @@ struct ScheduleView: View {
                 model.saveSchedule(schedule)
             }
         }
+    }
+
+    /// One glance at the plan: days, start time, goal and the next fast.
+    private var summary: some View {
+        let start = calendar.date(bySettingHour: schedule.startHour, minute: schedule.startMinute, second: 0, of: .now) ?? .now
+        let next = schedule.nextStart(after: .now, calendar: calendar)
+
+        return HStack(spacing: Theme.Space.m) {
+            SettingsIcon(symbol: "calendar")
+                .scaleEffect(1.3)
+                .padding(.horizontal, 4)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(schedule.daysSummary(calendar: calendar)) · \(start.formatted(date: .omitted, time: .shortened))")
+                    .font(.headline)
+                Text("\(Format.goal(seconds: schedule.goalSeconds)) fast")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if let next {
+                    Text("Next: \(nextLine(next))")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     private var dayChips: some View {

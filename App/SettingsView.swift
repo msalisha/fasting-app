@@ -22,26 +22,48 @@ struct SettingsView: View {
                     Button {
                         choosingGoal = true
                     } label: {
-                        LabeledContent("Default goal", value: Format.goal(seconds: model.goalSeconds))
+                        LabeledContent {
+                            Text(Format.goal(seconds: model.goalSeconds))
+                        } label: {
+                            Label { Text("Default goal") } icon: { SettingsIcon(symbol: "target") }
+                        }
                     }
                     .foregroundStyle(.primary)
 
                     NavigationLink {
                         ScheduleView()
                     } label: {
-                        LabeledContent("Schedule",
-                                       value: model.schedule.isEnabled ? model.schedule.daysSummary() : "Off")
+                        LabeledContent {
+                            Text(model.schedule.isEnabled ? model.schedule.daysSummary() : "Off")
+                        } label: {
+                            Label { Text("Schedule") } icon: { SettingsIcon(symbol: "calendar", color: .indigo) }
+                        }
                     }
 
-                    NavigationLink("Fasting stages") {
+                    NavigationLink {
                         StagesView()
+                    } label: {
+                        Label { Text("Fasting stages") } icon: { SettingsIcon(symbol: "leaf", color: .green) }
                     }
+                }
+
+                Section {
+                    Toggle(isOn: $notifyGoalReached) {
+                        Label { Text("Goal reached") } icon: { SettingsIcon(symbol: "bell.badge.fill", color: .red) }
+                    }
+                    Toggle(isOn: $notifyHourBefore) {
+                        Label { Text("1 hour to go") } icon: { SettingsIcon(symbol: "hourglass", color: .orange) }
+                    }
+                } header: {
+                    Text("Reminders")
+                } footer: {
+                    Text("Scheduled start reminders are set in Schedule.")
                 }
 
                 Section("Appearance") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Colour")
-                        HStack(spacing: 14) {
+                        Label { Text("Colour") } icon: { SettingsIcon(symbol: "paintpalette.fill") }
+                        HStack(spacing: 10) {
                             ForEach(AccentTheme.allCases) { theme in
                                 swatch(theme)
                             }
@@ -49,41 +71,38 @@ struct SettingsView: View {
                     }
                     .padding(.vertical, 4)
 
-                    Picker("Mode", selection: $appearance) {
+                    Picker(selection: $appearance) {
                         ForEach(AppAppearance.allCases) { mode in
                             Text(mode.name).tag(mode.rawValue)
                         }
+                    } label: {
+                        Label { Text("Mode") } icon: { SettingsIcon(symbol: "circle.lefthalf.filled", color: .gray) }
                     }
-                    .pickerStyle(.segmented)
                 }
 
                 Section {
-                    Toggle("Live Activity", isOn: $liveActivity)
+                    Toggle(isOn: $liveActivity) {
+                        Label { Text("Live Activity") } icon: { SettingsIcon(symbol: "lock.iphone", color: .blue) }
+                    }
                 } header: {
                     Text("Lock Screen")
                 } footer: {
-                    Text("Shows a live timer on the Lock Screen and in the Dynamic Island while you fast. iOS stops Live Activities after about 8 hours; the Stillfast widget keeps going.")
+                    Text("A live timer on the Lock Screen and in the Dynamic Island while you fast. iOS stops Live Activities after about 8 hours; the Stillfast widget keeps going.")
                 }
 
                 Section {
-                    Toggle("Goal reached", isOn: $notifyGoalReached)
-                    Toggle("1 hour to go", isOn: $notifyHourBefore)
-                } header: {
-                    Text("Notifications")
-                } footer: {
-                    Text("Get a notification when your fast reaches its goal, and optionally an hour before.")
-                }
-
-                Section {
-                    Text(FastingStage.disclaimer)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } header: {
-                    Text("Health")
-                }
-
-                Section {
-                    LabeledContent("Version", value: version)
+                    DisclosureGroup {
+                        Text(FastingStage.disclaimer)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } label: {
+                        Label { Text("Health note") } icon: { SettingsIcon(symbol: "heart.text.square.fill", color: .pink) }
+                    }
+                    LabeledContent {
+                        Text(version)
+                    } label: {
+                        Label { Text("Version") } icon: { SettingsIcon(symbol: "info", color: .gray) }
+                    }
                 } header: {
                     Text("About")
                 } footer: {
@@ -119,7 +138,7 @@ struct SettingsView: View {
         } label: {
             Circle()
                 .fill(theme.color)
-                .frame(width: 34, height: 34)
+                .frame(width: 36, height: 36)
                 .overlay {
                     if selected {
                         Image(systemName: "checkmark")

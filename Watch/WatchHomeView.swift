@@ -38,10 +38,10 @@ struct WatchHomeView: View {
 
         return ZStack {
             Circle()
-                .stroke(.white.opacity(0.15), lineWidth: 8)
+                .stroke(.white.opacity(0.15), lineWidth: 9)
             Circle()
                 .trim(from: 0, to: max(0.001, state.progress(at: now)))
-                .stroke(model.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .stroke(model.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.easeInOut, value: state.progress(at: now))
 
@@ -53,7 +53,7 @@ struct WatchHomeView: View {
                         .foregroundStyle(model.accent)
                         .lineLimit(1)
                     Text(Format.clock(elapsed))
-                        .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
+                        .font(.system(.title2, design: .rounded).weight(.semibold).monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text("of \(Format.goal(seconds: state.activeGoalSeconds))")
@@ -76,9 +76,9 @@ struct WatchHomeView: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(12)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 6)
         .accessibilityElement(children: .combine)
     }
 
@@ -94,9 +94,11 @@ struct WatchHomeView: View {
                 .font(.headline)
                 .frame(maxWidth: .infinity)
         }
+        // Start is the main action, filled with the accent; End is quieter, so it isn't tapped by accident.
         .buttonStyle(.borderedProminent)
-        .tint(model.accent)
-        .foregroundStyle(.black)
+        .tint(model.state.isFasting ? Color.white.opacity(0.14) : model.accent)
+        .foregroundStyle(model.state.isFasting ? model.accent : Color.black)
+        .accessibilityHint(model.state.isFasting ? "Ends your current fast" : "Starts a fast with your goal")
     }
 }
 

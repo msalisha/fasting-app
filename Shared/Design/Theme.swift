@@ -133,3 +133,18 @@ struct ProgressRing: View {
         .aspectRatio(1, contentMode: .fit)
     }
 }
+
+/// A white SF Symbol on a small tinted rounded square, as used for rows in iOS Settings.
+struct SettingsIcon: View {
+    let symbol: String
+    var color: Color = Theme.accent
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 29, height: 29)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}

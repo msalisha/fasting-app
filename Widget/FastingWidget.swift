@@ -10,6 +10,8 @@ struct FastingEntry: TimelineEntry {
     let active: Fast?
     let lastFast: Fast?
     let goalSeconds: TimeInterval
+    /// Consecutive recent fasts that met their goal.
+    var streak: Int = 0
 
     static let preview = FastingEntry(
         date: .now,
@@ -43,7 +45,8 @@ struct FastingProvider: TimelineProvider {
     }
 
     private func entry(at date: Date, data: FastingData) -> FastingEntry {
-        FastingEntry(date: date, active: data.activeFast, lastFast: data.lastCompletedFast, goalSeconds: data.goalSeconds)
+        FastingEntry(date: date, active: data.activeFast, lastFast: data.lastCompletedFast, goalSeconds: data.goalSeconds,
+                     streak: FastingInsights(fasts: data.fasts, now: date).streak)
     }
 }
 
@@ -280,12 +283,20 @@ private struct MediumView: View {
                     Label(stage.name, systemImage: stage.symbol)
                         .font(.caption)
                         .foregroundStyle(Theme.accent)
+                        .widgetAccentable()
                         .lineLimit(1)
                     Text("Goal \(Format.goal(seconds: fast.goalSeconds)) · \(fast.goalEnd, style: .time)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else {
+                    if entry.streak > 0 {
+                        Label("\(entry.streak)-fast streak", systemImage: "flame.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .widgetAccentable()
+                            .lineLimit(1)
+                    }
                     Text("Not fasting")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -312,6 +323,7 @@ private struct MediumView: View {
     private var ring: some View {
         ZStack {
             ProgressRing(progress: entry.active?.progress(at: entry.date) ?? 0, lineWidth: 10)
+                .widgetAccentable()
             if let fast = entry.active {
                 Text("\(Int((fast.progress(at: entry.date) * 100).rounded()))%")
                     .font(Theme.numerals(20))

@@ -81,6 +81,7 @@ private struct ComplicationView: View {
             }
             .gaugeStyle(.accessoryCircularCapacity)
             .tint(accent)
+            .widgetAccentable()
         } else {
             ZStack {
                 AccessoryWidgetBackground()
@@ -105,6 +106,7 @@ private struct ComplicationView: View {
                 Gauge(value: progress) { EmptyView() }
                     .gaugeStyle(.accessoryLinearCapacity)
                     .tint(accent)
+                    .widgetAccentable()
             } else {
                 Text("Not fasting")
                     .font(.caption.weight(.semibold))
@@ -126,6 +128,7 @@ private struct ComplicationView: View {
                 .widgetLabel {
                     ProgressView(value: progress)
                         .tint(accent)
+                        .widgetAccentable()
                 }
         } else {
             Image(systemName: "leaf")

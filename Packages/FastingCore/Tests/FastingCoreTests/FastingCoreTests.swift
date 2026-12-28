@@ -371,3 +371,100 @@ final class ScheduleTests: XCTestCase {
         XCTAssertEqual(decoded, schedule)
     }
 }
+
+final class InsightTests: XCTestCase {
+    private var calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        c.firstWeekday = 2
+        return c
+    }()
+
+    /// 2026-11-30 is a Monday.
+    private func date(_ month: Int, _ day: Int, _ hour: Double) -> Date {
+        let base = calendar.date(from: DateComponents(year: 2026, month: month, day: day))!
+        return base.addingTimeInterval(hour * 3600)
+    }
+
+    private func fast(_ month: Int, _ day: Int, from hour: Double, hours: Double, goal: Double = 16) -> Fast {
+        let start = date(month, day, hour)
+        return Fast(start: start, end: start.addingTimeInterval(hours * 3600), goalHours: goal)
+    }
+
+    func testEmptyHistory() {
+        let insights = FastingInsights(fasts: [], now: date(12, 2, 12), calendar: calendar)
+        XCTAssertEqual(insights.streak, 0)
+        XCTAssertNil(insights.streakStart)
+        XCTAssertEqual(insights.average, 0)
+        XCTAssertEqual(insights.consistency, 0)
+        XCTAssertNil(insights.longest)
+        XCTAssertEqual(insights.fastsThisWeek, 0)
+    }
+
+    func testStreakStartAndWindow() {
+        let fasts = [
+            fast(12, 1, from: 20, hours: 16.5),   // met (newest)
+            fast(11, 30, from: 20, hours: 17),    // met
+            fast(11, 29, from: 20, hours: 12),    // missed: streak stops
+            fast(11, 28, from: 20, hours: 18),
+            fast(10, 1, from: 20, hours: 30),     // outside the 28-day window, but longest ever
+        ]
+        let insights = FastingInsights(fasts: fasts, now: date(12, 2, 15), calendar: calendar)
+        XCTAssertEqual(insights.streak, 2)
+        XCTAssertEqual(insights.streakStart, date(11, 30, 20))
+        XCTAssertEqual(insights.windowCount, 4)
+        XCTAssertEqual(insights.average, (16.5 + 17 + 12 + 18) / 4 * 3600, accuracy: 0.01)
+        XCTAssertEqual(insights.consistency, 0.75, accuracy: 0.0001)
+        XCTAssertEqual(insights.longest?.duration(), 30 * 3600)
+        // Week starts Monday Nov 30: the fasts of Nov 30 and Dec 1.
+        XCTAssertEqual(insights.fastsThisWeek, 2)
+    }
+
+    func testActiveFastIsIgnored() {
+        let active = Fast(start: date(12, 2, 8), goalHours: 16)
+        let insights = FastingInsights(fasts: [active, fast(12, 1, from: 8, hours: 16)], now: date(12, 2, 12), calendar: calendar)
+        XCTAssertEqual(insights.streak, 1)
+        XCTAssertEqual(insights.windowCount, 1)
+    }
+
+    func testDailyHoursSplitsAtMidnight() {
+        let fasts = [fast(12, 1, from: 20, hours: 16)]   // Dec 1 20:00 → Dec 2 12:00
+        let hours = DailyHours.hours(inMonthOf: date(12, 15, 0), fasts: fasts, now: date(12, 20, 0), calendar: calendar)
+        XCTAssertEqual(hours[date(12, 1, 0)] ?? 0, 4, accuracy: 0.001)
+        XCTAssertEqual(hours[date(12, 2, 0)] ?? 0, 12, accuracy: 0.001)
+        XCTAssertEqual(hours.count, 2)
+    }
+
+    func testDailyHoursClipsToMonthAndNow() {
+        let crossing = fast(11, 30, from: 20, hours: 16)  // Nov 30 → Dec 1
+        let running = Fast(start: date(12, 3, 6), goalHours: 16)
+        let hours = DailyHours.hours(inMonthOf: date(12, 1, 0), fasts: [crossing, running], now: date(12, 3, 9), calendar: calendar)
+        XCTAssertNil(hours[date(11, 30, 0)])
+        XCTAssertEqual(hours[date(12, 1, 0)] ?? 0, 12, accuracy: 0.001)
+        XCTAssertEqual(hours[date(12, 3, 0)] ?? 0, 3, accuracy: 0.001)
+    }
+
+    func testMonthGridBlanks() {
+        // December 2026 starts on a Tuesday: one blank with Monday first, two with Sunday first.
+        let mondayFirst = MonthGrid.make(for: date(12, 10, 0), calendar: calendar)!
+        XCTAssertEqual(mondayFirst.leadingBlanks, 1)
+        XCTAssertEqual(mondayFirst.days.count, 31)
+        XCTAssertEqual(mondayFirst.days.first, date(12, 1, 0))
+        var sundayCalendar = calendar
+        sundayCalendar.firstWeekday = 1
+        XCTAssertEqual(MonthGrid.make(for: date(12, 10, 0), calendar: sundayCalendar)!.leadingBlanks, 2)
+        // February 2026 starts on a Sunday: six blanks with Monday first.
+        XCTAssertEqual(MonthGrid.make(for: date(2, 10, 0), calendar: calendar)!.leadingBlanks, 6)
+        XCTAssertEqual(MonthGrid.make(for: date(2, 10, 0), calendar: calendar)!.days.count, 28)
+    }
+
+    func testGroupingByWeek() {
+        let a = fast(12, 1, from: 20, hours: 16)   // week of Nov 30
+        let b = fast(11, 30, from: 8, hours: 16)   // week of Nov 30
+        let c = fast(11, 29, from: 20, hours: 16)  // week of Nov 23
+        let weeks = FastWeek.group([c, a, b], calendar: calendar)
+        XCTAssertEqual(weeks.map(\.weekStart), [date(11, 30, 0), date(11, 23, 0)])
+        XCTAssertEqual(weeks[0].fasts, [a, b])
+        XCTAssertEqual(weeks[1].fasts, [c])
+    }
+}

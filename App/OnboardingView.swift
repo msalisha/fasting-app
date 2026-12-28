@@ -5,6 +5,8 @@ import FastingCore
 struct OnboardingView: View {
     var onFinish: () -> Void
     @State private var page = 0
+    @State private var ringProgress = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Page {
         let symbol: String
@@ -50,17 +52,31 @@ struct OnboardingView: View {
         .tint(Theme.accent)
         .background(Theme.background)
         .interactiveDismissDisabled()
+        .onAppear {
+            // The ring fills once, like a fast reaching its goal.
+            if reduceMotion {
+                ringProgress = 0.72
+            } else {
+                withAnimation(.easeInOut(duration: 1.6).delay(0.3)) { ringProgress = 0.72 }
+            }
+        }
     }
 
     private func pageView(_ page: Page) -> some View {
         ScrollView {
             VStack(spacing: Theme.Space.m) {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 56, weight: .light))
-                    .foregroundStyle(Theme.accent)
-                    .padding(.top, 80)
-                    .padding(.bottom, Theme.Space.s)
-                    .accessibilityHidden(true)
+                ZStack {
+                    if page.symbol == "leaf" {
+                        ProgressRing(progress: ringProgress, lineWidth: 10)
+                    }
+                    Image(systemName: page.symbol)
+                        .font(.system(size: page.symbol == "leaf" ? 44 : 56, weight: .light))
+                        .foregroundStyle(Theme.accent)
+                }
+                .frame(width: 150, height: 150)
+                .padding(.top, 60)
+                .padding(.bottom, Theme.Space.s)
+                .accessibilityHidden(true)
                 Text(page.title)
                     .font(.title.weight(.semibold))
                     .multilineTextAlignment(.center)
