@@ -16,6 +16,9 @@ struct WatchState: Codable, Equatable {
     var accentTheme: String
     /// When this snapshot was made. Older snapshots never replace newer ones.
     var updatedAt: Date
+    /// True when new fasts can't be started (trial over and not bought, or trial not started).
+    /// Optional so states saved by older versions still decode.
+    var isLocked: Bool? = nil
 
     static let empty = WatchState(
         activeStart: nil,

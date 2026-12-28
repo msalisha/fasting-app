@@ -1,0 +1,54 @@
+{
+  "identifier" : "4F7A2C10",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "0.0",
+      "familyShareable" : false,
+      "internalID" : "6741000001",
+      "localizations" : [
+        {
+          "description" : "Try every feature of Stillfast free for 7 days.",
+          "displayName" : "7-Day Trial",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.alishasutcliffe.stillfast.trial7",
+      "referenceName" : "7-Day Trial",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : true,
+      "internalID" : "6741000002",
+      "localizations" : [
+        {
+          "description" : "Unlock Stillfast for good. One-time purchase.",
+          "displayName" : "Stillfast Full Access",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.alishasutcliffe.stillfast.full",
+      "referenceName" : "Stillfast Full Access",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

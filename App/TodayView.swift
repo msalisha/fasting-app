@@ -4,6 +4,8 @@ import FastingCore
 /// The main screen. One screen, no scrolling: the ring, one line of context, and the controls.
 struct TodayView: View {
     @Environment(FastingModel.self) private var model
+    @Environment(AccessStore.self) private var access
+    @State private var showingPaywall = false
     @State private var showingGoal = false
     @State private var showingStages = false
     @State private var editingStart = false
@@ -51,6 +53,9 @@ struct TodayView: View {
                     }
                     .accessibilityLabel("Fasting stages")
                 }
+            }
+            .sheet(isPresented: $showingPaywall) {
+                PaywallView().environment(access)
             }
             .sheet(isPresented: $showingGoal) {
                 DurationPicker().environment(model)
@@ -172,7 +177,19 @@ struct TodayView: View {
             .sensoryFeedback(.selection, trigger: stageBounce)
         } else {
             VStack(spacing: 4) {
-                Text("Start now to finish at \(now.addingTimeInterval(model.goalSeconds), style: .time)")
+                if !access.canStartFasts {
+                    Button {
+                        showingPaywall = true
+                    } label: {
+                        Label(access.current == .notStarted ? "Start your free 7-day trial" : "Your free trial has ended · Unlock",
+                              systemImage: "lock.open")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text("Start now to finish at \(now.addingTimeInterval(model.goalSeconds), style: .time)")
+                }
                 if model.schedule.isEnabled, let next = model.schedule.nextStart(after: now) {
                     Label("Next scheduled fast \(next.formatted(.dateTime.weekday(.abbreviated).hour().minute()))",
                           systemImage: "calendar")
@@ -205,6 +222,10 @@ struct TodayView: View {
     private var primaryButton: some View {
         Button {
             if model.activeFast == nil {
+                guard access.canStartFasts else {
+                    showingPaywall = true
+                    return
+                }
                 model.start()
                 startCount += 1
             } else {

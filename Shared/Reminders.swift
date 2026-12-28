@@ -96,7 +96,8 @@ enum Reminders {
         }
 
         let plan = ScheduleStore.load()
-        guard plan.isEnabled, plan.remindAtStart else { return }
+        // No "time to start" reminders when a new fast couldn't be started (trial over, not bought).
+        guard plan.isEnabled, plan.remindAtStart, AccessCache.canStartFasts else { return }
         // One-off reminders for each upcoming scheduled start, leaving out any that fall while
         // a fast is still running (a repeating reminder couldn't skip those).
         let starts = plan.reminderStarts(after: .now, within: reminderDays,

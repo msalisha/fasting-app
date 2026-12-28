@@ -21,6 +21,9 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
 
+fileGroups:
+  - Stillfast.storekit
+
 packages:
   FastingCore:
     path: Packages/FastingCore
@@ -29,7 +32,9 @@ targets:
   Stillfast:
     type: application
     platform: iOS
-    scheme: {}
+    scheme:
+      # Test the trial and purchase in Xcode without real money.
+      storeKitConfiguration: Stillfast.storekit
     sources:
       - App
       - Shared
@@ -49,6 +54,8 @@ targets:
         CloudContainerID: iCloud.$(BASE_BUNDLE_ID)
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: Stillfast reads your weight from Apple Health to chart it alongside your fasts.
+        NSHealthUpdateUsageDescription: Stillfast saves the weights you log to Apple Health.
         UIBackgroundModes: [remote-notification]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -72,6 +79,8 @@ targets:
           - CloudKit
         aps-environment: development
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     dependencies:
       - target: StillfastWidget
       - target: StillfastWatch

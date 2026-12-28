@@ -13,7 +13,14 @@ struct WatchHomeView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 VStack(spacing: 6) {
                     ring(now: context.date)
-                    actionButton
+                    if model.state.isLocked == true && !model.state.isFasting {
+                        Text("Unlock Stillfast on your iPhone to start fasts.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    } else {
+                        actionButton
+                    }
                 }
             }
             .toolbar {

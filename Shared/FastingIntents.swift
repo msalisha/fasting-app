@@ -12,7 +12,14 @@ struct StartFastIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let started = FastStore.startFast()
-        let dialog: IntentDialog = started ? "Fast started. Good luck!" : "You're already fasting."
+        let dialog: IntentDialog
+        if started {
+            dialog = "Fast started. Good luck!"
+        } else if !AccessCache.canStartFasts {
+            dialog = "Open Stillfast to start your free trial or unlock it."
+        } else {
+            dialog = "You're already fasting."
+        }
         return .result(dialog: dialog)
     }
 }

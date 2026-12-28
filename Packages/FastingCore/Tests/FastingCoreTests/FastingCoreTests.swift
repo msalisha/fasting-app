@@ -525,3 +525,45 @@ final class MilestoneTests: XCTestCase {
         XCTAssertEqual(Milestone.streak(7).title, "7-fast streak")
     }
 }
+
+final class AccessTests: XCTestCase {
+    private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    func testNotStarted() {
+        let state = AccessState.resolve(trialStart: nil, ownsFull: false, now: t0)
+        XCTAssertEqual(state, .notStarted)
+        XCTAssertFalse(state.canStartFasts)
+        XCTAssertNil(state.trialDaysLeft(at: t0))
+    }
+
+    func testTrialRunsSevenDays() {
+        let state = AccessState.resolve(trialStart: t0, ownsFull: false, now: t0.addingTimeInterval(3600))
+        XCTAssertEqual(state, .trial(endsAt: t0.addingTimeInterval(7 * 86_400)))
+        XCTAssertTrue(state.canStartFasts)
+        XCTAssertEqual(state.trialDaysLeft(at: t0.addingTimeInterval(3600)), 7)
+        XCTAssertEqual(state.trialDaysLeft(at: t0.addingTimeInterval(6.5 * 86_400)), 1)
+    }
+
+    func testTrialExpires() {
+        let end = t0.addingTimeInterval(7 * 86_400)
+        XCTAssertEqual(AccessState.resolve(trialStart: t0, ownsFull: false, now: end), .expired)
+        XCTAssertFalse(AccessState.expired.canStartFasts)
+        // A cached trial state turns into expired when read later.
+        XCTAssertEqual(AccessState.trial(endsAt: end).evaluated(at: end.addingTimeInterval(1)), .expired)
+        XCTAssertEqual(AccessState.trial(endsAt: end).evaluated(at: end.addingTimeInterval(-1)), .trial(endsAt: end))
+    }
+
+    func testFullAlwaysWins() {
+        XCTAssertEqual(AccessState.resolve(trialStart: nil, ownsFull: true, now: t0), .full)
+        XCTAssertEqual(AccessState.resolve(trialStart: t0, ownsFull: true, now: t0.addingTimeInterval(30 * 86_400)), .full)
+        XCTAssertTrue(AccessState.full.canStartFasts)
+        XCTAssertEqual(AccessState.full.evaluated(at: t0), .full)
+    }
+
+    func testCodableRoundTrip() throws {
+        for state in [AccessState.notStarted, .trial(endsAt: t0), .expired, .full] {
+            let data = try JSONEncoder().encode(state)
+            XCTAssertEqual(try JSONDecoder().decode(AccessState.self, from: data), state)
+        }
+    }
+}

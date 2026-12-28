@@ -4,6 +4,8 @@ import FastingCore
 
 struct SettingsView: View {
     @Environment(FastingModel.self) private var model
+    @Environment(AccessStore.self) private var access
+    @State private var showingPaywall = false
     @AppStorage(Reminders.goalReachedKey, store: AppGroup.defaults) private var notifyGoalReached = true
     @AppStorage(Reminders.hourBeforeKey, store: AppGroup.defaults) private var notifyHourBefore = false
     @AppStorage(AccentTheme.storageKey, store: AppGroup.defaults) private var accentTheme = AccentTheme.sage.rawValue
@@ -18,6 +20,25 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    LabeledContent {
+                        Text(accessStatus)
+                    } label: {
+                        Label { Text("Stillfast") } icon: { SettingsIcon(symbol: "leaf.fill") }
+                    }
+                    if access.current != .full {
+                        Button(access.current == .notStarted ? "Start free trial" : "Unlock for \(access.fullPrice)") {
+                            showingPaywall = true
+                        }
+                    }
+                    Button("Restore Purchases") { Task { await access.restore() } }
+                        .disabled(access.isWorking)
+                } header: {
+                    Text("Access")
+                } footer: {
+                    Text("Free for 7 days, then a one-time purchase. No subscription.")
+                }
+
                 Section("Fasting") {
                     Button {
                         choosingGoal = true
@@ -98,6 +119,12 @@ struct SettingsView: View {
                     } label: {
                         Label { Text("Health note") } icon: { SettingsIcon(symbol: "heart.text.square.fill", color: .pink) }
                     }
+                    Link(destination: Links.support) {
+                        Label { Text("Help & support") } icon: { SettingsIcon(symbol: "questionmark", color: .teal) }
+                    }
+                    Link(destination: Links.privacy) {
+                        Label { Text("Privacy Policy") } icon: { SettingsIcon(symbol: "hand.raised.fill", color: .blue) }
+                    }
                     LabeledContent {
                         Text(version)
                     } label: {
@@ -113,6 +140,9 @@ struct SettingsView: View {
             .sheet(isPresented: $choosingGoal) {
                 DurationPicker().environment(model)
             }
+            .sheet(isPresented: $showingPaywall) {
+                PaywallView().environment(access)
+            }
             .onChange(of: liveActivity) { _, _ in
                 LiveActivityController.sync(with: model.data)
             }
@@ -126,6 +156,15 @@ struct SettingsView: View {
             }
         }
         .tint(Theme.accent)
+    }
+
+    private var accessStatus: String {
+        switch access.current {
+        case .notStarted: "Trial not started"
+        case .trial: "Free trial · \(access.current.trialDaysLeft(at: .now) ?? 1) days left"
+        case .expired: "Trial ended"
+        case .full: "Full access"
+        }
     }
 
     private func swatch(_ theme: AccentTheme) -> some View {

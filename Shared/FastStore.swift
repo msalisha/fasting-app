@@ -81,6 +81,9 @@ enum FastStore {
     /// Starts a fast unless one is already running. Returns true if a fast was started.
     @discardableResult
     static func startFast(at date: Date = .now, goalSeconds: TimeInterval? = nil) -> Bool {
+        // After the free trial, new fasts need the one-time purchase. This covers every way in:
+        // the app, widgets, the Lock Screen control, Siri, reminders and the watch.
+        guard AccessCache.canStartFasts else { return false }
         var started = false
         mutate { data in
             guard data.activeFast == nil else { return }

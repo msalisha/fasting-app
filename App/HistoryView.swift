@@ -151,6 +151,13 @@ private struct InsightCards: View {
                     .containerRelativeFrame(.horizontal, count: 2, spacing: 10)
                 longestCard
                     .containerRelativeFrame(.horizontal, count: 2, spacing: 10)
+                NavigationLink {
+                    WeightView()
+                } label: {
+                    weightCard
+                }
+                .buttonStyle(.plain)
+                .containerRelativeFrame(.horizontal, count: 2, spacing: 10)
             }
             .scrollTargetLayout()
         }
@@ -217,6 +224,25 @@ private struct InsightCards: View {
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Opens the weight screen; the Health permission is only asked there.
+    private var weightCard: some View {
+        card {
+            Label("Weight", systemImage: "heart.fill")
+                .font(.subheadline)
+                .foregroundStyle(.pink)
+            Spacer(minLength: 8)
+            Text("From Apple Health, beside your fasts")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows your weight from Apple Health")
     }
 
     private func card<Content: View>(background: Color = Theme.card, foreground: Color = .primary,

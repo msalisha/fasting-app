@@ -38,7 +38,8 @@ final class PhoneSession: NSObject, WCSessionDelegate {
             lastFastSeconds: last?.duration(),
             nextScheduledStart: schedule.isEnabled ? schedule.nextStart(after: .now) : nil,
             accentTheme: AccentTheme.current.rawValue,
-            updatedAt: .now)
+            updatedAt: .now,
+            isLocked: !AccessCache.canStartFasts)
     }
 
     // MARK: WCSessionDelegate

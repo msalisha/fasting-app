@@ -4,6 +4,7 @@ import FastingCore
 /// Shown once on first launch.
 struct OnboardingView: View {
     var onFinish: () -> Void
+    @Environment(AccessStore.self) private var access
     @State private var page = 0
     @State private var ringProgress = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -33,19 +34,36 @@ struct OnboardingView: View {
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
-            Button {
-                if page < pages.count - 1 {
-                    withAnimation { page += 1 }
-                } else {
-                    onFinish()
+            VStack(spacing: 10) {
+                Button {
+                    if page < pages.count - 1 {
+                        withAnimation { page += 1 }
+                    } else if access.current == .notStarted {
+                        Task {
+                            await access.startTrial()
+                            onFinish()
+                        }
+                    } else {
+                        onFinish()
+                    }
+                } label: {
+                    Text(page < pages.count - 1 ? "Continue"
+                         : access.current == .notStarted ? "Start 7-day free trial" : "Get started")
+                        .frame(maxWidth: .infinity)
+                        .foregroundStyle(Theme.onAccent)
                 }
-            } label: {
-                Text(page < pages.count - 1 ? "Continue" : "Get started")
-                    .frame(maxWidth: .infinity)
-                    .foregroundStyle(Theme.onAccent)
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .disabled(access.isWorking)
+
+                if page == pages.count - 1 && access.current == .notStarted {
+                    Text("Free for 7 days, then \(access.fullPrice) once. No subscription.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Not now", action: onFinish)
+                        .font(.subheadline)
+                }
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
             .padding(.horizontal, Theme.Space.l)
             .padding(.bottom, Theme.Space.l)
         }

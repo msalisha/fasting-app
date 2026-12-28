@@ -12,6 +12,8 @@ struct FastingEntry: TimelineEntry {
     let goalSeconds: TimeInterval
     /// Consecutive recent fasts that met their goal.
     var streak: Int = 0
+    /// The trial is over (or not started) and Stillfast isn't bought: new fasts can't start.
+    var locked: Bool = false
 
     static let preview = FastingEntry(
         date: .now,
@@ -46,7 +48,8 @@ struct FastingProvider: TimelineProvider {
 
     private func entry(at date: Date, data: FastingData) -> FastingEntry {
         FastingEntry(date: date, active: data.activeFast, lastFast: data.lastCompletedFast, goalSeconds: data.goalSeconds,
-                     streak: FastingInsights(fasts: data.fasts, now: date).streak)
+                     streak: FastingInsights(fasts: data.fasts, now: date).streak,
+                     locked: !AccessCache.load(at: date).canStartFasts)
     }
 }
 
@@ -165,7 +168,7 @@ private struct RectangularView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else {
-                    Text("Tap to start a fast")
+                    Text(entry.locked ? "Open Stillfast to unlock" : "Tap to start a fast")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
@@ -199,9 +202,20 @@ private struct InlineView: View {
 /// Start or end button for the Home Screen widgets. Runs in the app so the Live Activity follows.
 private struct FastButton: View {
     let isFasting: Bool
+    var locked = false
 
     var body: some View {
-        if isFasting {
+        if !isFasting && locked {
+            // Opens the app on the purchase screen.
+            Link(destination: URL(string: "stillfast://unlock")!) {
+                Label("Unlock", systemImage: "lock.open")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .foregroundStyle(Theme.onAccent)
+                    .background(Theme.accent, in: Capsule())
+            }
+        } else if isFasting {
             Button(intent: EndFastIntent()) {
                 Text("End fast").frame(maxWidth: .infinity)
             }
@@ -256,7 +270,7 @@ private struct SmallView: View {
                 }
             }
             Spacer(minLength: 0)
-            FastButton(isFasting: entry.active != nil)
+            FastButton(isFasting: entry.active != nil, locked: entry.locked)
         }
     }
 }
@@ -315,7 +329,7 @@ private struct MediumView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                FastButton(isFasting: entry.active != nil)
+                FastButton(isFasting: entry.active != nil, locked: entry.locked)
             }
         }
     }

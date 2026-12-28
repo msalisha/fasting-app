@@ -55,7 +55,7 @@ enum LiveActivityController {
             }
         }
 
-        guard !hasCurrent, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard !hasCurrent, AccessCache.canStartFasts, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         _ = try? Activity.request(
             attributes: FastingActivityAttributes(fastID: fast.id),
             content: content,
