@@ -5,10 +5,10 @@ import SwiftUI
 enum WatchStateStore {
     private static let key = "watchState"
 
-    private static var defaults: UserDefaults {
+    private static let defaults: UserDefaults = {
         let id = Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String ?? "group.com.alishasutcliffe.stillfast"
         return UserDefaults(suiteName: id) ?? .standard
-    }
+    }()
 
     static func load() -> WatchState {
         guard let data = defaults.data(forKey: key),

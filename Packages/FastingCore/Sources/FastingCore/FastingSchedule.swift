@@ -50,6 +50,20 @@ public struct FastingSchedule: Codable, Equatable, Sendable {
         return result
     }
 
+    /// Scheduled starts to send a reminder for: those within `days` days after `date`, leaving out
+    /// any before `busyUntil` (the running fast's goal time), so nobody is told to start a fast
+    /// they are already in.
+    public func reminderStarts(after date: Date, within days: Int, skippingUntil busyUntil: Date?,
+                               calendar: Calendar = .current) -> [Date] {
+        guard days > 0, let limit = calendar.date(byAdding: .day, value: days, to: date) else { return [] }
+        // At most one start per day, so days + 1 covers the whole window.
+        return upcomingStarts(after: date, count: days + 1, calendar: calendar).filter { start in
+            guard start.isOnOrBefore(limit) else { return false }
+            if let busyUntil, start.isBefore(busyUntil) { return false }
+            return true
+        }
+    }
+
     /// Weekdays in display order, starting from the calendar's first day of the week.
     public static func orderedWeekdays(calendar: Calendar = .current) -> [Int] {
         (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }

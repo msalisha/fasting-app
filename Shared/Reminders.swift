@@ -52,7 +52,11 @@ enum Reminders {
 
     private static let goalID = "fasting.goal-reached"
     private static let hourBeforeID = "fasting.hour-before"
-    private static let startIDs = (1...7).map { "fasting.start.\($0)" }
+    /// How far ahead start reminders are planned. They are rebuilt every time anything changes
+    /// and whenever the app opens, so this only matters if the app isn't opened for two weeks.
+    private static let reminderDays = 14
+    /// Fixed slots for one-off start reminders (also covers the old weekly ids 1...7).
+    private static let startIDs = (0..<20).map { "fasting.start.\($0)" }
 
     private static var notifyGoalReached: Bool {
         AppGroup.defaults.object(forKey: goalReachedKey) as? Bool ?? true
@@ -93,18 +97,19 @@ enum Reminders {
 
         let plan = ScheduleStore.load()
         guard plan.isEnabled, plan.remindAtStart else { return }
-        for weekday in plan.weekdays {
+        // One-off reminders for each upcoming scheduled start, leaving out any that fall while
+        // a fast is still running (a repeating reminder couldn't skip those).
+        let starts = plan.reminderStarts(after: .now, within: reminderDays,
+                                         skippingUntil: data.activeFast?.goalEnd)
+        for (slot, start) in zip(startIDs, starts) {
             let content = UNMutableNotificationContent()
             content.title = "Time to start your fast"
             content.body = "Your \(Format.goal(seconds: plan.goalSeconds)) fast is scheduled to start now."
             content.sound = .default
             content.categoryIdentifier = startCategory
-            var when = DateComponents()
-            when.weekday = weekday
-            when.hour = plan.startHour
-            when.minute = plan.startMinute
-            let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: true)
-            center.add(UNNotificationRequest(identifier: "fasting.start.\(weekday)", content: content, trigger: trigger))
+            let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: start)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
+            center.add(UNNotificationRequest(identifier: slot, content: content, trigger: trigger))
         }
     }
 

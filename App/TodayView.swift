@@ -322,6 +322,7 @@ struct TodayView: View {
 }
 
 /// The small popover for changing when the current fast started.
+/// The new time is saved once, when the popover closes, not on every turn of the wheel.
 private struct StartTimePicker: View {
     let start: Date
     let onChange: (Date) -> Void
@@ -343,8 +344,12 @@ private struct StartTimePicker: View {
                 latest = .now
                 value = Date.earlier(start, latest)
             }
-            .onChange(of: value) { _, newValue in
-                onChange(Date.earlier(newValue, latest))
+            .onDisappear {
+                let picked = Date.earlier(value, latest)
+                // Only save a real change (whole minutes; the wheel has no seconds).
+                if abs(picked.timeIntervalSince(start)) >= 60 {
+                    onChange(picked)
+                }
             }
     }
 }

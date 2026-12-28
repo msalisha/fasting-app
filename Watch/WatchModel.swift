@@ -14,8 +14,8 @@ final class WatchModel {
     private(set) var state = WatchStateStore.load()
 
     init() {
-        WatchSession.shared.onState = { [weak self] newState in
-            Task { @MainActor in self?.receive(newState) }
+        WatchSession.shared.onState = { [weak self] newState, isReply in
+            Task { @MainActor in self?.receive(newState, isReply: isReply) }
         }
         WatchSession.shared.activate()
     }
@@ -52,9 +52,11 @@ final class WatchModel {
         WatchSession.shared.send(.setGoal(seconds: goal))
     }
 
-    /// A snapshot from the phone. Ignored if it is older than what the watch already shows.
-    private func receive(_ newState: WatchState) {
-        guard !newState.updatedAt.isBefore(state.updatedAt) else { return }
+    /// A snapshot from the phone. A direct reply to a command is always the truth (the phone may
+    /// have refused it, e.g. a fast was already running). Background updates are ignored if they
+    /// are older than what the watch already shows.
+    private func receive(_ newState: WatchState, isReply: Bool) {
+        guard isReply || !newState.updatedAt.isBefore(state.updatedAt) else { return }
         state = newState
         WatchStateStore.save(state)
         WidgetCenter.shared.reloadAllTimelines()
@@ -71,7 +73,8 @@ final class WatchModel {
 final class WatchSession: NSObject, WCSessionDelegate {
     static let shared = WatchSession()
 
-    var onState: ((WatchState) -> Void)?
+    /// The state, and whether it is the phone's direct reply to a command.
+    var onState: ((WatchState, Bool) -> Void)?
 
     func activate() {
         guard WCSession.isSupported() else { return }
@@ -86,7 +89,7 @@ final class WatchSession: NSObject, WCSessionDelegate {
         let session = WCSession.default
         if session.activationState == .activated, session.isReachable {
             session.sendMessage(message, replyHandler: { [weak self] reply in
-                self?.handle(reply)
+                self?.handle(reply, isReply: true)
             }, errorHandler: { _ in
                 session.transferUserInfo(message)
             })
@@ -95,9 +98,9 @@ final class WatchSession: NSObject, WCSessionDelegate {
         }
     }
 
-    private func handle(_ dictionary: [String: Any]) {
+    private func handle(_ dictionary: [String: Any], isReply: Bool = false) {
         if let state = WatchSync.decode(WatchState.self, from: dictionary, key: WatchSync.stateKey) {
-            onState?(state)
+            onState?(state, isReply)
         }
     }
 

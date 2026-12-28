@@ -335,6 +335,36 @@ final class ScheduleTests: XCTestCase {
         XCTAssertEqual(FastingSchedule.orderedWeekdays(calendar: calendar), [2, 3, 4, 5, 6, 7, 1])
     }
 
+    func testReminderStartsCoverTheWindow() {
+        let schedule = FastingSchedule(isEnabled: true, startHour: 20)
+        let starts = schedule.reminderStarts(after: date(30, 9), within: 3, skippingUntil: nil, calendar: calendar)
+        // Mon 20:00, Tue 20:00, Wed 20:00 (Thu 09:00 is the end of the window).
+        XCTAssertEqual(starts, [date(30, 20),
+                                date(30, 20).addingTimeInterval(86_400),
+                                date(30, 20).addingTimeInterval(2 * 86_400)])
+    }
+
+    func testReminderStartsSkipWhileFasting() {
+        let schedule = FastingSchedule(isEnabled: true, startHour: 20)
+        // A fast that runs until Tuesday noon: Monday 20:00 is skipped, Tuesday 20:00 is kept.
+        let busyUntil = date(30, 12).addingTimeInterval(86_400)
+        let starts = schedule.reminderStarts(after: date(30, 9), within: 2, skippingUntil: busyUntil, calendar: calendar)
+        XCTAssertEqual(starts, [date(30, 20).addingTimeInterval(86_400)])
+    }
+
+    func testReminderStartsEmptyCases() {
+        XCTAssertTrue(FastingSchedule(isEnabled: true, weekdays: []).reminderStarts(
+            after: date(30, 9), within: 14, skippingUntil: nil, calendar: calendar).isEmpty)
+        XCTAssertTrue(FastingSchedule(isEnabled: true).reminderStarts(
+            after: date(30, 9), within: 0, skippingUntil: nil, calendar: calendar).isEmpty)
+    }
+
+    func testReminderStartsAtMostOnePerDay() {
+        let schedule = FastingSchedule(isEnabled: true, startHour: 7)
+        let starts = schedule.reminderStarts(after: date(30, 6), within: 14, skippingUntil: nil, calendar: calendar)
+        XCTAssertEqual(starts.count, 14)
+    }
+
     func testCodableRoundTrip() throws {
         let schedule = FastingSchedule(isEnabled: true, weekdays: [2, 4], startHour: 19, startMinute: 45, goalSeconds: 18 * 3600)
         let decoded = try JSONDecoder().decode(FastingSchedule.self, from: JSONEncoder().encode(schedule))

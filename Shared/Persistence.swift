@@ -12,9 +12,8 @@ enum AppGroup {
             ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
-    static var defaults: UserDefaults {
-        UserDefaults(suiteName: id) ?? .standard
-    }
+    /// Created once: making a UserDefaults object is not free, and this is read on every redraw.
+    static let defaults: UserDefaults = UserDefaults(suiteName: id) ?? .standard
 }
 
 /// The one database, stored in the App Group so the app, widgets and intents all read the same file.

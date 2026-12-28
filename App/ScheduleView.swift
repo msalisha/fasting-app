@@ -84,11 +84,21 @@ struct ScheduleView: View {
             showingCustomGoal = FastingPreset.matching(seconds: schedule.goalSeconds) == nil
         }
         .onChange(of: schedule) { old, new in
-            guard loaded else { return }
-            if new.isEnabled && !old.isEnabled {
-                Reminders.requestPermission()
+            guard loaded, new.isEnabled, !old.isEnabled else { return }
+            Reminders.requestPermission()
+        }
+        // Save once the wheels stop moving, not on every tick (each save reschedules reminders,
+        // writes to iCloud and updates the watch).
+        .task(id: schedule) {
+            guard loaded, schedule != model.schedule else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            model.saveSchedule(schedule)
+        }
+        .onDisappear {
+            if loaded, schedule != model.schedule {
+                model.saveSchedule(schedule)
             }
-            model.saveSchedule(new)
         }
     }
 
